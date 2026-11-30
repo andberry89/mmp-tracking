@@ -40,6 +40,7 @@ No current-priority items remain.
 ## Additional ideas — timing TBD
 
 - Editor profile pictures with upload size/type restrictions and cropping.
+- Expand exports with optional column-value filters, such as exporting only Page Audit rows where Lead Image Pricing is estimated.
 
 ## Post-launch follow-ups — timing TBD
 
