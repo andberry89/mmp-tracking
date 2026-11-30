@@ -351,6 +351,46 @@
   background: var(--red-dark);
 }
 
+.app-button--page-primary {
+  padding: 0 13px;
+  border-radius: 5px;
+  background: var(--green-2);
+  color: var(--white);
+  font: 600 0.84rem "Asap", sans-serif;
+  white-space: nowrap;
+}
+
+.app-button--page-primary:hover:not(:disabled) {
+  background: var(--green-dark);
+}
+
+.app-button--page-primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.app-button--filter-clear {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-form-border);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--gray-dark-3);
+  font: 600 0.8rem "Asap", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.app-button--filter-clear:hover:not(:disabled) {
+  border-color: var(--green-2);
+  color: var(--green-dark);
+}
+
+.app-button--filter-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

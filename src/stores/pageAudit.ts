@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchAllPages, firstRelation, relationToArray } from "@/lib/supabase-data";
 import { useCatalogStore, type ModelYearVehicleOption } from "@/stores/catalog";
 import { formatModelName } from "@/utils/format-model-name";
 
@@ -198,16 +199,17 @@ export const usePageAuditStore = defineStore("pageAudit", () => {
 });
 
 export function mapPageAuditRow(row: DbPageAuditEntry): PageAuditEntry {
-  const vehicle = one(row.model_year_vehicles);
-  const model = vehicle ? one(vehicle.models) : null;
-  const make = model ? one(model.makes) : null;
+  const vehicle = firstRelation(row.model_year_vehicles);
+  const model = vehicle ? firstRelation(vehicle.models) : null;
+  const make = model ? firstRelation(model.makes) : null;
   const segmentNames = vehicle?.model_year_vehicle_segments
-    .flatMap((assignment) => one(assignment.segments)?.name ?? []) ?? [];
+    .flatMap((assignment) => relationToArray(assignment.segments))
+    .map((segment) => segment.name) ?? [];
   return {
     id: row.id,
     modelYearVehicleId: row.model_year_vehicle_id,
     authorId: row.author_id,
-    authorName: one(row.authors)?.label ?? row.author_names ?? "",
+    authorName: firstRelation(row.authors)?.label ?? row.author_names ?? "",
     modelYear: vehicle?.model_year ?? 0,
     make: make?.name ?? "",
     model: model ? formatModelName(model.name) : "",
@@ -222,21 +224,4 @@ export function mapPageAuditRow(row: DbPageAuditEntry): PageAuditEntry {
     doubleCheckInfo: row.double_check_info,
     auditNotes: row.audit_notes ?? "",
   };
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  return Array.isArray(value) ? value[0] ?? null : value as T;
-}
-
-async function fetchAllPages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const rows: T[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) return rows;
-  }
 }
