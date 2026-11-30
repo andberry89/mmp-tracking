@@ -27,6 +27,7 @@ Status reconciled with project work through November 30, 2026. The app is live; 
 - Manual visual/accessibility review completed; the updated screens, keyboard/screen-reader use, contrast, and reduced-motion behavior were reviewed.
 - Focused codebase simplification review completed; findings are in [CODEBASE_SIMPLIFICATION_REVIEW.md](CODEBASE_SIMPLIFICATION_REVIEW.md). Removed unused status code and repeated data helpers, reduced Page Audit checklist and button-style duplication, consolidated date formatting, and removed unreferenced CSS tokens. Large components and overlapping popover libraries were retained where their boundaries serve distinct workflows.
 - Active Work event tags are implemented for temporary groupings such as auto shows and press events. Editors can assign or remove tags, reuse tags already on Active Work tasks, filter by tag, group tasks by their first assigned tag inside each status section, and duplicate tagged tasks. Tag colors are consistent across the workboard and task editor, and tags clear automatically when a task is Published or Updated.
+- Page Audit and Rankings can be exported by any viewer as CSV or Excel. Exports include all rows matching current filters and search, independent of pagination. Page Audit exports one vehicle per row with audit fields; Rankings exports one row per vehicle/segment placement, with Excel sheets split by body style and award years included.
 
 ## Current priorities
 
@@ -34,7 +35,6 @@ No current-priority items remain.
 
 ## Remaining work
 
-- **Page Audit and Rankings exports:** support CSV and Excel where practical, sharing the same export data preparation so the two formats stay consistent. Export all rows matching the current search and filters, regardless of pagination, and allow anyone who can view the page to export. Page Audit should export one vehicle per row with its audit fields. Rankings should export one row per vehicle/segment placement, with separate Excel sheets for each body style. Use the agreed filename example. Keep the remaining design details open for discussion before implementation.
 - **Operational review:** verify backups and access controls, then confirm production workflows with the team.
 
 ## Additional ideas — timing TBD
