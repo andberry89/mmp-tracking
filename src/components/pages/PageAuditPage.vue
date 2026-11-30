@@ -16,6 +16,9 @@
     </header>
 
     <ErrorNotice v-if="auditStore.error">{{ auditStore.error }}</ErrorNotice>
+    <ErrorNotice v-if="exportError">
+      {{ exportError }}
+    </ErrorNotice>
 
     <section class="summary-grid" aria-label="Page Audit summary">
       <article class="summary-card total-card"><span>{{ selectedYear }} vehicles</span><strong>{{ auditStore.entries.length }}</strong></article>
@@ -29,6 +32,20 @@
           <label class="search-field"><span class="sr-only">Search audit vehicles</span><input v-model="query" type="search" placeholder="Search make or model" /></label>
           <label><span class="sr-only">Filter by workbook status</span><select v-model="statusFilter"><option value="all">All statuses</option><option v-for="status in workbookStatuses" :key="status" :value="status">{{ status }}</option><option v-if="hasBlankStatus" value="__blank__">No status</option></select></label>
           <button class="app-button app-button--filter-clear" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
+          <div class="export-actions" aria-label="Export Page Audit">
+            <button
+              class="app-button app-button--filter-clear"
+              type="button"
+              :disabled="auditStore.isLoading || !filteredEntries.length"
+              @click="exportCsv"
+            >Export CSV</button>
+            <button
+              class="app-button app-button--filter-clear"
+              type="button"
+              :disabled="auditStore.isLoading || !filteredEntries.length"
+              @click="exportExcel"
+            >Export Excel</button>
+          </div>
         </div>
       </div>
 
@@ -165,6 +182,7 @@ import evOfTheYearLogo from "@/assets/awards/ev-of-the-year.svg?url";
 import { useAuthorsStore } from "@/stores/authors";
 import { useCatalogStore } from "@/stores/catalog";
 import { usePageAuditStore, type AuditChecklist, type PageAuditEntry, type PageAuditInput } from "@/stores/pageAudit";
+import { downloadCsv, downloadExcel, localDateStamp, type ExportCell } from "@/utils/table-export";
 
 withDefaults(defineProps<{ canEdit?: boolean }>(), { canEdit: false });
 type CheckField = {
@@ -228,6 +246,7 @@ const authorGroups = computed(() => [
 const ratingOptions = Array.from({ length: 19 }, (_, index) => 1 + index * 0.5);
 const query = ref("");
 const statusFilter = ref("all");
+const exportError = ref("");
 const selectedYear = ref<number>(catalog.modelYearRecords.find((year) => year.isDefault)?.year ?? catalog.modelYears[0] ?? 2027);
 const modalOpen = ref(false);
 const modalMode = ref<"add" | "edit">("add");
@@ -323,6 +342,31 @@ function fieldStatusLabel(result: "passed" | "exception" | "attention") {
   return result === "passed" ? "Complete" : result === "exception" ? "Review" : "Needs work";
 }
 function clearFilters() { query.value = ""; statusFilter.value = "all"; }
+const exportHeaders = computed(() => [
+  "Make", "Model", "Model Year", "Segment", "Shared C/D Rating", "Published Page URL", "Author", "Auditor Initials", "Audit Date", "Page Status", "Needs Review", "10 Best", "Editors’ Choice", "EV of the Year",
+  ...checksForYear(selectedYear.value).map((check) => check.label),
+  "Audit Notes",
+]);
+function exportRows(): ExportCell[][] {
+  return filteredEntries.value.map((entry) => [
+    entry.make, entry.model, entry.modelYear, entry.segment, entry.rating, entry.publicUrl, entry.authorName,
+    entry.auditorInitials, entry.auditedAt, entry.pageStatus, entry.doubleCheckInfo ? "Yes" : "No",
+    entry.awards.tenBest ? "Yes" : "No", entry.awards.editorsChoice ? "Yes" : "No", entry.awards.evOfTheYear ? "Yes" : "No",
+    ...checksForYear(selectedYear.value).map((check) => entry.checklist[check.key] ?? ""),
+    entry.auditNotes,
+  ]);
+}
+function exportFilename(extension: "csv" | "xlsx") { return `page-audit-${selectedYear.value}-${localDateStamp()}.${extension}`; }
+function exportCsv() {
+  exportError.value = "";
+  try { downloadCsv(exportFilename("csv"), exportHeaders.value, exportRows()); }
+  catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Page Audit as CSV."; }
+}
+async function exportExcel() {
+  exportError.value = "";
+  try { await downloadExcel(exportFilename("xlsx"), [{ name: `Page Audit ${selectedYear.value}`, headers: exportHeaders.value, rows: exportRows() }]); }
+  catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Page Audit as Excel."; }
+}
 function formatDate(value: string) {
   const date = new Date(`${value}T12:00:00`);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
@@ -394,6 +438,7 @@ async function saveEntry() {
 h1 { margin: 0; font: 700 1.65rem/1.2 "Monda", sans-serif; }
 .page-description { margin: 5px 0 0; color: var(--gray-light-4); font-size: .9rem; }
 .heading-actions, .filters { display: flex; align-items: end; gap: 10px; }
+.export-actions { display: flex; gap: 6px; }
 .heading-actions label, .filters label { display: grid; gap: 5px; color: var(--gray-dark-3); font-size: .76rem; font-weight: 600; }
 select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid var(--color-form-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-5); font: 400 .86rem "Asap", sans-serif; }
 .secondary-button { min-height: 36px; padding: 0 13px; border: 1px solid var(--color-border); border-radius: 5px; background: var(--white); color: var(--gray-dark-3); font: 600 .84rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
@@ -491,5 +536,5 @@ select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid
 .shared-link-note a { color: var(--blue-3, #277da1); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; }
 @media (max-width: 1100px) { .list-toolbar { align-items: flex-start; flex-direction: column; } .filters { flex-wrap: wrap; } .form-grid--meta { grid-template-columns: repeat(3, minmax(120px, 1fr)); } .checklist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .page-heading { align-items: flex-start; flex-direction: column; } .heading-actions { width: 100%; } .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-grid--meta, .checklist-grid { grid-template-columns: 1fr; } .audit-form { gap: 14px; } .modal-actions { flex-wrap: wrap; } .modal-actions button { flex: 1 1 120px; } }
+@media (max-width: 700px) { .page-heading { align-items: flex-start; flex-direction: column; } .heading-actions { width: 100%; } .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-grid--meta, .checklist-grid { grid-template-columns: 1fr; } .audit-form { gap: 14px; } .modal-actions { flex-wrap: wrap; } .modal-actions button { flex: 1 1 120px; } .export-actions { width: 100%; } .export-actions button { flex: 1; } }
 </style>

@@ -19,7 +19,8 @@
     "floating-vue": "^5.2.2",
     "pinia": "^3.0.4",
     "vue-final-modal": "^4.5.5",
-    "vue3-popper": "^1.5.0"
+    "vue3-popper": "^1.5.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^9.35.0",

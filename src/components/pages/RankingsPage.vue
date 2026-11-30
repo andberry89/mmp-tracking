@@ -16,6 +16,9 @@
     </header>
 
     <ErrorNotice v-if="store.error">{{ store.error }}</ErrorNotice>
+    <ErrorNotice v-if="exportError">
+      {{ exportError }}
+    </ErrorNotice>
 
     <BaseModal v-model="placementModalOpen" :title="`Add a vehicle to ${store.selectedYear ?? ''} Rankings`" size="lg" @close="placementModalOpen = false">
       <div class="placement-modal">
@@ -67,6 +70,20 @@
       <label>Body style<select v-model="bodyStyleFilter"><option value="all">All body styles</option><option v-for="style in bodyStyleOptions" :key="style.id" :value="style.id">{{ style.label }}</option></select></label>
       <button v-if="availableSegments.length" class="compare-trigger" type="button" @click="openComparePicker">Compare segments <span>{{ selectedSegments.length ? `${selectedSegments.length} selected` : 'Choose 2 or more' }}</span></button>
       <button class="filter-reset" type="button" :disabled="filtersClear" @click="clearFilters">Clear filters</button>
+      <div class="export-actions" aria-label="Export Rankings">
+        <button
+          class="filter-reset"
+          type="button"
+          :disabled="store.isLoading || !visibleGroups.length"
+          @click="exportCsv"
+        >Export CSV</button>
+        <button
+          class="filter-reset"
+          type="button"
+          :disabled="store.isLoading || !visibleGroups.length"
+          @click="exportExcel"
+        >Export Excel</button>
+      </div>
     </section>
 
     <BaseModal v-model="compareModalOpen" title="Compare segments" size="lg" @close="compareModalOpen = false">
@@ -176,6 +193,7 @@ import { useRankingsStore, type RankingAward, type RankingEntry } from "@/stores
 import tenBestLogo from "@/assets/awards/10-best-logo.svg?url";
 import editorsChoiceLogo from "@/assets/awards/ec-logo.svg?url";
 import evOfTheYearLogo from "@/assets/awards/ev-of-the-year.svg?url";
+import { downloadCsv, downloadExcel, localDateStamp, type ExportCell } from "@/utils/table-export";
 
 const props = withDefaults(defineProps<{ canEdit?: boolean }>(), { canEdit: false });
 const catalog = useCatalogStore();
@@ -193,6 +211,7 @@ const placementVehicleId = ref("");
 const placementSegmentId = ref("");
 const placementState = ref<"unranked" | "future">("unranked");
 const placementSaveError = ref("");
+const exportError = ref("");
 const awardYear = ref(2027);
 const draggedVehicleId = ref<string | null>(null);
 const draggedSegmentId = ref<string | null>(null);
@@ -273,6 +292,38 @@ function selectYear(event: Event) {
   }
 }
 function clearFilters() { searchQuery.value = ""; bodyStyleFilter.value = "all"; selectedSegments.value = []; }
+const exportHeaders = [
+  "Rankings Year", "Body Style", "Segment", "Rank", "Placement Status", "Make", "Model", "Model Year", "Rating", "Published Page URL", "10 Best Years", "Editors’ Choice Years", "EV of the Year Years",
+];
+function exportGroupRows(group: (typeof allGroups.value)[number]): ExportCell[][] {
+  return [...group.ranked, ...group.unranked].map((entry) => [
+    store.selectedYear ?? "", bodyStyleLabel(group.bodyStyle), group.name, entry.rankPosition,
+    entry.rankPosition !== null ? "Ranked" : entry.state === "future" ? "Future model" : "Unranked",
+    entry.make, entry.model, entry.modelYear, entry.rating, entry.publicUrl,
+    awardYearsForExport(entry.awards.ten_best), awardYearsForExport(entry.awards.editors_choice), awardYearsForExport(entry.awards.ev_of_the_year),
+  ]);
+}
+function allExportRows() { return visibleGroups.value.flatMap(exportGroupRows); }
+function exportFilename(extension: "csv" | "xlsx") { return `rankings-${store.selectedYear ?? "year"}-${localDateStamp()}.${extension}`; }
+function exportCsv() {
+  exportError.value = "";
+  try { downloadCsv(exportFilename("csv"), exportHeaders, allExportRows()); }
+  catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Rankings as CSV."; }
+}
+async function exportExcel() {
+  exportError.value = "";
+  try {
+    const rowsByBodyStyle = new Map<string, ExportCell[][]>();
+    for (const group of visibleGroups.value) {
+      const sheetName = bodyStyleLabel(group.bodyStyle);
+      const rows = rowsByBodyStyle.get(sheetName) ?? [];
+      rows.push(...exportGroupRows(group));
+      rowsByBodyStyle.set(sheetName, rows);
+    }
+    const sheets = [...rowsByBodyStyle].map(([name, rows]) => ({ name, headers: exportHeaders, rows }));
+    await downloadExcel(exportFilename("xlsx"), sheets);
+  } catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Rankings as Excel."; }
+}
 function bodyStyleLabel(style: BodyStyle | null) { return bodyStyleOptions.find((item) => item.id === style)?.label ?? "Uncategorized"; }
 function vehicleMatchesSearch(entry: RankingEntry) {
   return `${entry.make} ${entry.model}`.toLocaleLowerCase().includes(queryValue.value);
@@ -328,6 +379,7 @@ async function removePlacementFromList(entry: RankingEntry) {
 function closePopover(_event: Event, element?: HTMLElement) { if (element instanceof HTMLDetailsElement) element.open = false; }
 function latestAwardYear(years: number[]) { return years.length ? Math.max(...years) : null; }
 function formatAwardYears(years: number[]) { return years.length ? years.slice().sort(descendingNumbers).join(", ") : "No wins recorded"; }
+function awardYearsForExport(years: number[]) { return years.length ? years.slice().sort(descendingNumbers).join(", ") : ""; }
 function descendingNumbers(a: number, b: number) { return b - a; }
 function visibleRanked(group: (typeof allGroups.value)[number]) {
   return group.ranked;
@@ -454,6 +506,7 @@ h1 { margin: 0; font: 700 1.65rem/1.2 "Monda", sans-serif; }
 .placement-empty, .placement-hint { margin: 0; padding: 9px; color: var(--gray-light-4); font-size: .75rem; }
 .placement-modal__actions { display: flex; justify-content: flex-end; gap: 8px; }
 .rankings-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.export-actions { display: flex; gap: 6px; }
 .rankings-search { flex: 1 1 230px; max-width: 430px; }
 .rankings-search input { width: 100%; }
 .filter-reset { min-height: 36px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-3); font: 600 .8rem "Asap", sans-serif; }
