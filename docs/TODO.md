@@ -1,6 +1,6 @@
 # To Do
 
-Status reconciled with project work through November 25, 2026. The app is live; email enhancements and optional features remain deferred.
+Status reconciled with project work through November 30, 2026. The app is live; email enhancements and optional features remain deferred.
 
 ## Completed
 
@@ -24,16 +24,17 @@ Status reconciled with project work through November 25, 2026. The app is live; 
 - Encrypted daily Supabase database exports are installed in OneDrive. A disposable local restore drill succeeded: all 16 public application tables and 29 RLS policies restored with foreign-key checks enabled. Auth accounts and Storage objects are outside the CLI export and require separate recovery. OneDrive currently blocks automatic retention cleanup in the background job, so old archives need manual removal.
 - Automated test suite now covers publication lifecycle and ordering, Changeover/Page Audit/Rankings workflows, role access, realtime collaboration updates, persisted row mapping, database import/migration contracts, and Rankings save/rollback behavior. UI/browser-level tests and tests against a live Supabase project are not included.
 - Visual/accessibility refinements implemented: Page Audit edit fields show state dots with matching screen-reader labels; task action popovers keep their white surface on hover; Manage Users rows are tinted by account state; reduced-motion preferences are respected throughout the app; Page Audit loading announces itself and table column headings are programmatically identified.
+- Manual visual/accessibility review completed; the updated screens, keyboard/screen-reader use, contrast, and reduced-motion behavior were reviewed.
 - Active Work event tags are implemented for temporary groupings such as auto shows and press events. Editors can assign or remove tags, reuse tags already on Active Work tasks, filter by tag, group tasks by their first assigned tag inside each status section, and duplicate tagged tasks. Tag colors are consistent across the workboard and task editor, and tags clear automatically when a task is Published or Updated.
 
 ## Current priorities
 
-Manual review of the visual/accessibility refinements is next.
+No current-priority items remain.
 
 ## Remaining work
 
-- **Page Audit and Rankings exports:** add CSV or Excel export options.
-- **Manual visual/accessibility review:** confirm the updated views, keyboard and screen-reader operation, color contrast, and reduced-motion behavior. The current responsiveness pass was accepted.
+- **Page Audit and Rankings exports:** support CSV and Excel where practical, sharing the same export data preparation so the two formats stay consistent. Export all rows matching the current search and filters, regardless of pagination, and allow anyone who can view the page to export. Page Audit should export one vehicle per row with its audit fields. Rankings should export one row per vehicle/segment placement, with separate Excel sheets for each body style. Use the agreed filename example. Keep the remaining design details open for discussion before implementation.
+- **Focused codebase simplification review:** look for redundant code and styling, and identify areas that may be over-engineered; recommend simplifications before making broad changes.
 - **Operational review:** verify backups and access controls, then confirm production workflows with the team.
 
 ## Additional ideas — timing TBD
