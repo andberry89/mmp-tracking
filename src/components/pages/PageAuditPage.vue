@@ -11,7 +11,7 @@
             <option v-for="year in catalog.modelYears" :key="year" :value="year">{{ year }}{{ catalog.modelYearRecords.find((item) => item.year === year)?.isDefault ? ' · Active' : '' }}</option>
           </select>
         </label>
-        <button v-if="canEdit" class="primary-button" type="button" @click="openAdd">＋ Add to Audit</button>
+        <button v-if="canEdit" class="app-button app-button--page-primary" type="button" @click="openAdd">＋ Add to Audit</button>
       </div>
     </header>
 
@@ -28,7 +28,7 @@
         <div class="filters">
           <label class="search-field"><span class="sr-only">Search audit vehicles</span><input v-model="query" type="search" placeholder="Search make or model" /></label>
           <label><span class="sr-only">Filter by workbook status</span><select v-model="statusFilter"><option value="all">All statuses</option><option v-for="status in workbookStatuses" :key="status" :value="status">{{ status }}</option><option v-if="hasBlankStatus" value="__blank__">No status</option></select></label>
-          <button class="clear-filters-button" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
+          <button class="app-button app-button--filter-clear" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
         </div>
       </div>
 
@@ -36,7 +36,7 @@
       <div v-else-if="!filteredEntries.length" class="empty-state">
         <strong>{{ auditStore.entries.length ? 'No vehicles match these filters.' : 'No Page Audit vehicles are loaded for this year.' }}</strong>
         <span v-if="!auditStore.entries.length && canEdit">Use Add to Audit to start with a vehicle from the shared Catalog.</span>
-        <button v-if="!auditStore.entries.length && canEdit" class="primary-button" type="button" @click="openAdd">＋ Add to Audit</button>
+        <button v-if="!auditStore.entries.length && canEdit" class="app-button app-button--page-primary" type="button" @click="openAdd">＋ Add to Audit</button>
       </div>
       <div v-else class="table-scroll" role="region" tabindex="0" aria-label="Page Audit checklist. Scroll to see all vehicle fields.">
         <table class="audit-table" :class="{ 'table--editable': canEdit }">
@@ -148,7 +148,7 @@
       <template #footer>
         <div class="modal-actions">
           <button type="button" class="secondary-button" @click="closeModal">Cancel</button>
-          <button type="button" class="primary-button" :disabled="!canSave || auditStore.isSaving" @click="saveEntry">{{ auditStore.isSaving ? 'Saving…' : 'Save audit' }}</button>
+          <button type="button" class="app-button app-button--page-primary" :disabled="!canSave || auditStore.isSaving" @click="saveEntry">{{ auditStore.isSaving ? 'Saving…' : 'Save audit' }}</button>
         </div>
       </template>
     </BaseModal>
@@ -175,32 +175,11 @@ type CheckField = {
   criterion: "yes" | "gallery_count" | "actual" | "model_year" | "rating";
 };
 
-const checks2026: CheckField[] = [
+const checks2027: CheckField[] = [
   { key: "pricing_lead", label: "Lead Image Pricing", placeholder: "Yes / No; note if estimated", guidance: "Yes/No; note if estimated", criterion: "yes" },
   { key: "photos_button", label: "View Photos Button", guidance: "Yes/No", criterion: "yes" },
   { key: "gallery_model_year", label: "Gallery Model Year", placeholder: "Model year or N/A", criterion: "model_year" },
   { key: "gallery_count", label: "How Many Galleries?", placeholder: "Single / Dual or N/A", guidance: "Single/Dual or N/A", criterion: "gallery_count" },
-  { key: "hlv", label: "H/L/V", guidance: "Yes/No", criterion: "yes" },
-  { key: "specs_glance", label: "Specs At a Glance box visible?", guidance: "Yes/No", criterion: "yes" },
-  { key: "video", label: "Video", guidance: "Yes/No", criterion: "yes" },
-  { key: "competitor_picture", label: "Rankings module & correct picture", guidance: "Yes/No or N/A", criterion: "yes" },
-  { key: "pricing_module", label: "Pricing module displayed?", guidance: "Yes/No", criterion: "yes" },
-  { key: "price_type", label: "Estimated price or actual price?", guidance: "Actual", criterion: "actual" },
-  { key: "recommended_trim", label: "Recommended trim?", guidance: "Yes/No, note if more than 1", criterion: "yes" },
-  { key: "zero_to_sixty", label: "Includes 0-60 Times?", guidance: "Yes/No", criterion: "yes" },
-  { key: "zero_to_sixty_photo", label: "Exterior photo under 0-60 times?", guidance: "Yes/No", criterion: "yes" },
-  { key: "research_module", label: "More on the Make/Model module displayed?", guidance: "Yes/No", criterion: "yes" },
-  { key: "range_test", label: "C/D Range Test included?", guidance: "Yes/No or N/A", criterion: "yes" },
-  { key: "epa_estimates", label: "EPA Estimates included", guidance: "Yes/No", criterion: "yes" },
-  { key: "hfe_numbers", label: "Includes HFE Numbers?", guidance: "Yes/No", criterion: "yes" },
-  { key: "carry_on_figures", label: "Carry-on figures included in interior section", guidance: "Yes/No", criterion: "yes" },
-  { key: "interior_photo", label: "Interior photo under interior section?", guidance: "Yes/No", criterion: "yes" },
-  { key: "spec_panel", label: "Spec Panel", guidance: "Yes/No or N/A", criterion: "yes" },
-  { key: "features_specs_button", label: "More Features and Specs button?", guidance: "Yes/No", criterion: "yes" },
-];
-
-const checks2027: CheckField[] = [
-  ...checks2026.slice(0, 4),
   { key: "hlv", label: "H/L/V", guidance: "Yes/No", criterion: "yes" },
   { key: "specs_glance", label: "Specs at a Glance?", guidance: "Yes/No", criterion: "yes" },
   { key: "video", label: "Video", guidance: "Yes/No", criterion: "yes" },
@@ -220,6 +199,15 @@ const checks2027: CheckField[] = [
   { key: "spec_panel", label: "Spec Panel", guidance: "Yes/No or N/A", criterion: "yes" },
   { key: "features_specs_button", label: "More Features and Specs button?", guidance: "Yes/No", criterion: "yes" },
 ];
+
+const checks2026: CheckField[] = checks2027
+  // Key Features was added to the 2027 audit checklist.
+  .filter((check) => check.key !== "key_features")
+  .map((check) => {
+    if (check.key === "specs_glance") return { ...check, label: "Specs At a Glance box visible?" };
+    if (check.key === "research_module") return { ...check, label: "More on the Make/Model module displayed?" };
+    return check;
+  });
 
 const sharedRatingCheck: CheckField = {
   key: "cd_rating",
@@ -408,11 +396,7 @@ h1 { margin: 0; font: 700 1.65rem/1.2 "Monda", sans-serif; }
 .heading-actions, .filters { display: flex; align-items: end; gap: 10px; }
 .heading-actions label, .filters label { display: grid; gap: 5px; color: var(--gray-dark-3); font-size: .76rem; font-weight: 600; }
 select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid var(--color-form-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-5); font: 400 .86rem "Asap", sans-serif; }
-.primary-button, .secondary-button { min-height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 5px; font: 600 .84rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
-.primary-button { background: var(--green-2); color: var(--white); }
-.primary-button:hover:not(:disabled) { background: var(--green-dark); }
-.primary-button:disabled { opacity: .55; cursor: default; }
-.secondary-button { border-color: var(--color-border); background: var(--white); color: var(--gray-dark-3); }
+.secondary-button { min-height: 36px; padding: 0 13px; border: 1px solid var(--color-border); border-radius: 5px; background: var(--white); color: var(--gray-dark-3); font: 600 .84rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
 .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(150px, 220px)); gap: 10px; }
 .summary-card { display: grid; align-content: start; gap: 5px; min-height: 82px; padding: 13px 14px; border: 1px solid var(--color-border); border-top: 3px solid #bbc2c4; border-radius: 8px; background: color-mix(in srgb, var(--white) 92%, transparent); }
 .summary-card span { color: var(--gray-light-4); font-size: .75rem; font-weight: 600; }
@@ -424,9 +408,6 @@ select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid
 .list-toolbar h2 { margin: 0; font: 700 1rem "Monda", sans-serif; }
 .list-toolbar p { margin: 3px 0 0; color: var(--gray-light-4); font-size: .76rem; }
 .search-field input { width: 190px; }
-.clear-filters-button { min-height: 36px; padding: 0 10px; border: 1px solid var(--color-form-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-3); font: 600 .8rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
-.clear-filters-button:hover:not(:disabled) { border-color: var(--green-2); color: var(--green-dark); }
-.clear-filters-button:disabled { opacity: .5; cursor: default; }
 .table-scroll { max-height: min(90vh, 1480px); overflow: auto; overscroll-behavior: contain; }
 .table-scroll:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .audit-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; text-align: left; font-size: .8rem; }

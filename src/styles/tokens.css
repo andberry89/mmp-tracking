@@ -2,7 +2,6 @@
   :root {
     /* Gray color palette */
     --white: #ffffff;
-    --white-muted: #f1f1f1;
     --white-soft: #f5f4f0;
     --gray-light-1: #e2e2e2;
     --gray-light-1-transparent: rgba(226, 226, 226, 0.4);
@@ -26,7 +25,6 @@
     --yellow: #eab02f;
     --green: #6ac742;
     --green-2: #94bf69;
-    --teal: #42c79f;
     --pink: #fd5086;
     --indigo: #7250fd;
     --mint: #40cba0;
@@ -34,7 +32,6 @@
     --red-dark: #c9483f;
     --green-dark: #347245;
     --light-green-transparent: rgba(148, 191, 105, 0.6);
-    --red-transparent: rgba(226, 87, 76, 0.6);
 
     --blue-dark-1: #378294;
 
@@ -60,13 +57,11 @@
     --color-sidebar-text: var(--white);
     --color-sidebar-text-header: var(--gray-light-5);
     --color-sidebar-text-subtext: var(--gray-light-3);
-    --color-sidebar-text-hover: var(--gray-dark-3);
     --color-sidebar-divider: var(--gray-light-1-transparent);
 
     /* Header colors */
     --color-header-text: var(--gray-light-6);
     --color-header-text-active: var(--gray);
-    --color-header-text-hover: var(--gray);
     --color-header-text-underline: var(--green-2);
 
     /* Add New Item colors */
@@ -89,8 +84,6 @@
     --color-body-border: var(--gray-light-1);
     --color-body-text-priority: var(--orange);
     --color-body-text-see-more: var(--blue);
-    --color-body-active-assets: var(--black);
-    --color-body-more-icon: var(--gray-dark-2);
 
     /* Status colors */
     --color-body-pending: var(--blue);
@@ -99,7 +92,6 @@
     --color-body-rtp: var(--orange); /* Ready to Publish */
     --color-body-scheduled: var(--yellow);
     --color-body-updated: #2f7180;
-    --color-body-text-status: var(--white);
 
     /* Team Button colors */
     --color-team-text: var(--white);
@@ -111,12 +103,10 @@
     --color-input-background: var(--white);
     --color-input-background-hover: var(--gray-dark-2);
     --color-input-border: var(--gray-light-2);
-    --color-input-hover: var(--gray-light-1);
     --color-search-text: var(--black);
     --color-search-text-placeholder: var(--black-transparent-1);
     --color-icon: var(--gray-light-2);
     --color-icon-hover: var(--white-soft);
-    --color-dropdown-label: var(--gray-dark-2);
     --color-dropdown-text: var(--gray-light-4);
     --color-dropdown-border: var(--gray-light-1);
     --color-dropdown-clear-text: var(--gray-dark-2);

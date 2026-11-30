@@ -1,4 +1,9 @@
-import dateFormat from "dateformat";
+import { format } from "date-fns";
+
+function formatDate(value: string, pattern: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : format(date, pattern);
+}
 
 export const getDateFormat = (doc) => {
   if (doc.embargo && !doc.published) {
@@ -14,34 +19,16 @@ export const getDateText = (doc) => {
   let date = "";
   if (doc.embargo && !doc.published) {
     if (doc.embargoDate !== "") {
-      date =
-        dateFormat(doc.embargoDate, "mediumDate") + " | " + dateFormat(doc.embargoDate, "h:MM TT");
+      const dateLabel = formatDate(doc.embargoDate, "MMM d, yyyy");
+      const timeLabel = formatDate(doc.embargoDate, "h:mm aa");
+      date = dateLabel && timeLabel ? `${dateLabel} | ${timeLabel}` : "";
     } else {
       date = doc.embargoNotes;
     }
   } else if (doc.published) {
-    if (doc.publishedDate) date = dateFormat(doc.publishedDate, "mediumDate");
+    if (doc.publishedDate) date = formatDate(doc.publishedDate, "MMM d, yyyy");
   }
   return date;
-};
-
-export const getStatus = (status) => {
-  switch (status.toLowerCase()) {
-    case "pending":
-      return "pending";
-    case "ready to edit":
-      return "rte";
-    case "ready to publish":
-      return "rtp";
-    case "scheduled":
-      return "scheduled";
-    case "published":
-      return "published";
-    case "updated":
-      return "updated";
-    default:
-      return "";
-  }
 };
 
 export const isHighPriority = (doc) => {

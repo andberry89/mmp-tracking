@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { firstRelation } from "@/lib/supabase-data";
 import { formatModelName } from "@/utils/format-model-name";
 import { isVehicleAwardType, useCatalogStore, type BodyStyle, type ModelYearVehicleOption, type VehicleAwardType } from "@/stores/catalog";
 
@@ -327,10 +328,10 @@ export const useRankingsStore = defineStore("rankings", () => {
 });
 
 export function mapRankingRow(row: RankingRow, awards?: Record<RankingAward, number[]>): RankingEntry {
-  const segment = one(row.segments);
-  const vehicle = one(row.model_year_vehicles);
-  const model = vehicle ? one(vehicle.models) : null;
-  const make = model ? one(model.makes) : null;
+  const segment = firstRelation(row.segments);
+  const vehicle = firstRelation(row.model_year_vehicles);
+  const model = vehicle ? firstRelation(vehicle.models) : null;
+  const make = model ? firstRelation(model.makes) : null;
   return {
     vehicleId: row.model_year_vehicle_id,
     modelYear: vehicle?.model_year ?? row.ranking_year,
@@ -362,9 +363,4 @@ function mapDemoEntry(vehicle: ModelYearVehicleOption, segmentId: string, segmen
     publicUrl: vehicle.publicUrl ?? "",
     awards: { ten_best: [], editors_choice: [], ev_of_the_year: [] },
   };
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  return Array.isArray(value) ? value[0] ?? null : value as T;
 }

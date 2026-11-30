@@ -45,7 +45,7 @@ This is the working visual baseline for the MMP tracking page. It captures its r
 | Ready to Publish | Orange (`--orange: #ed7356`) |
 | Scheduled | Yellow (`--yellow: #eab02f`) |
 | Published | Green (`--green: #6ac742`) |
-| Updated | Teal (`--teal: #42c79f`) |
+| Updated | Deep teal (`--color-body-updated: #2f7180`) |
 | Author team markers | Indigo for Buyer’s Guide, mint for Car and Driver, pink for Freelancers |
 
 - Status and team colors are cues attached to text or other information; do not make color the only way to understand a state.

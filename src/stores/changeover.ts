@@ -2,9 +2,11 @@ import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchAllPages, firstRelation, relationToArray } from "@/lib/supabase-data";
 import { useAuthorsStore } from "@/stores/authors";
 import { useCatalogStore, type ModelYearVehicleOption } from "@/stores/catalog";
 import { formatModelName } from "@/utils/format-model-name";
+import { getErrorMessage } from "@/utils/get-error-message";
 import type { AuthorId } from "@/types";
 
 export type ChangeoverStatus =
@@ -174,7 +176,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
       entries.value = (rows as unknown as DbChangeoverRow[]).map(mapChangeoverRow);
     } catch (reason) {
       entries.value = [];
-      error.value = messageFor(reason, "Unable to load Changeover data.");
+      error.value = getErrorMessage(reason, "Unable to load Changeover data.");
     } finally {
       isLoading.value = false;
     }
@@ -319,7 +321,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
         return;
       }
     } catch (reason) {
-      error.value = messageFor(reason, "Could not save the Changeover deadline.");
+      error.value = getErrorMessage(reason, "Could not save the Changeover deadline.");
       throw reason;
     } finally {
       isSaving.value = false;
@@ -338,7 +340,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
       if (error.value) throw new Error(error.value);
       return data as { currentYear: number; nextYear: number; createdOrMerged: number };
     } catch (reason) {
-      error.value = messageFor(reason, "Could not prepare the next model-year Changeover draft.");
+      error.value = getErrorMessage(reason, "Could not prepare the next model-year Changeover draft.");
       throw reason;
     } finally {
       isSaving.value = false;
@@ -355,7 +357,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
       await catalogStore.loadCatalog();
       await load(year);
     } catch (reason) {
-      error.value = messageFor(reason, "Could not promote this Changeover draft.");
+      error.value = getErrorMessage(reason, "Could not promote this Changeover draft.");
       throw reason;
     } finally {
       isSaving.value = false;
@@ -373,7 +375,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
       if (error.value) throw new Error(error.value);
       return (data as { removedEntries: number }).removedEntries;
     } catch (reason) {
-      error.value = messageFor(reason, "Could not discard this prepared Changeover draft.");
+      error.value = getErrorMessage(reason, "Could not discard this prepared Changeover draft.");
       throw reason;
     } finally {
       isSaving.value = false;
@@ -417,12 +419,13 @@ export const useChangeoverStore = defineStore("changeover", () => {
 });
 
 export function mapChangeoverRow(row: DbChangeoverRow): ChangeoverEntry {
-  const vehicle = one(row.model_year_vehicles);
-  const model = vehicle ? one(vehicle.models) : null;
-  const make = model ? one(model.makes) : null;
+  const vehicle = firstRelation(row.model_year_vehicles);
+  const model = vehicle ? firstRelation(vehicle.models) : null;
+  const make = model ? firstRelation(model.makes) : null;
   const segmentNames = vehicle?.model_year_vehicle_segments
-    .flatMap((assignment) => one(assignment.segments)?.name ?? []) ?? [];
-  const author = one(row.authors);
+    .flatMap((assignment) => relationToArray(assignment.segments))
+    .map((segment) => segment.name) ?? [];
+  const author = firstRelation(row.authors);
   const sourceProvenance = row.source_provenance ?? [];
   const rawAuthor = sourceProvenance[0]?.raw_author?.trim() ?? "";
   const hasSourceProvenance = Boolean(sourceProvenance.length);
@@ -446,27 +449,4 @@ export function mapChangeoverRow(row: DbChangeoverRow): ChangeoverEntry {
     notes: row.notes,
     sourceProvenance,
   };
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  return Array.isArray(value) ? value[0] ?? null : value as T;
-}
-
-async function fetchAllPages<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const rows: T[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) return rows;
-  }
-}
-
-function messageFor(reason: unknown, fallback: string) {
-  return reason instanceof Error ? reason.message : fallback;
 }

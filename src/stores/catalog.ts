@@ -2,9 +2,11 @@ import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchAllPages, firstRelation, relationToArray } from "@/lib/supabase-data";
 import { useAuthorsStore } from "@/stores/authors";
 import { testDocuments } from "@/test";
 import { formatModelName } from "@/utils/format-model-name";
+import { getErrorMessage } from "@/utils/get-error-message";
 
 export interface MakeOption {
   id: string;
@@ -154,7 +156,7 @@ export const useCatalogStore = defineStore("catalog", () => {
         id: row.id, name: row.name, active: row.active, bodyStyle: row.body_style,
       }));
       models.value = (modelRows as unknown as ModelRow[]).map((model) => {
-        const make = Array.isArray(model.makes) ? model.makes[0] : model.makes;
+        const make = firstRelation(model.makes);
         return {
           id: model.id,
           makeId: model.make_id,
@@ -170,10 +172,10 @@ export const useCatalogStore = defineStore("catalog", () => {
       }));
       modelYears.value = modelYearRecords.value.map((row) => row.year);
       modelYearVehicles.value = (vehicleYearRows as unknown as ModelYearVehicleRow[]).map((row) => {
-        const model = Array.isArray(row.models) ? row.models[0] : row.models;
-        const make = model ? (Array.isArray(model.makes) ? model.makes[0] : model.makes) : null;
+        const model = firstRelation(row.models);
+        const make = model ? firstRelation(model.makes) : null;
         const vehicleSegments = row.model_year_vehicle_segments
-          .flatMap((assignment) => Array.isArray(assignment.segments) ? assignment.segments : assignment.segments ? [assignment.segments] : [])
+          .flatMap((assignment) => relationToArray(assignment.segments))
           .map((segment) => ({ id: segment.id, name: segment.name, active: segment.active, bodyStyle: segment.body_style }));
         const awards = { ten_best: [] as number[], editors_choice: [] as number[], ev_of_the_year: [] as number[] };
         row.model_year_vehicle_awards.forEach((award) => {
@@ -195,7 +197,7 @@ export const useCatalogStore = defineStore("catalog", () => {
         };
       });
     } catch (reason) {
-      error.value = messageFor(reason, "Unable to load catalog data.");
+      error.value = getErrorMessage(reason, "Unable to load catalog data.");
     } finally {
       isLoading.value = false;
     }
@@ -483,23 +485,4 @@ function byName<T extends { name: string }>(a: T, b: T) {
 
 function localId(kind: string) {
   return `demo-${kind}:${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`;
-}
-
-function messageFor(reason: unknown, fallback: string) {
-  return reason instanceof Error ? reason.message : fallback;
-}
-
-async function fetchAllPages<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const rows: T[] = [];
-  const pageSize = 1000;
-
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) return rows;
-  }
 }

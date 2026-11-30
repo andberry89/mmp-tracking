@@ -12,7 +12,7 @@
           </select>
         </label>
         <button v-if="canPrepareNextYear" class="secondary-button" type="button" :disabled="store.isSaving" @click="prepareNextYear">Prepare {{ (store.selectedYear ?? 0) + 1 }}</button>
-        <button v-if="props.canEdit && store.selectedYear" class="primary-button" type="button" @click="openAdd">＋ Add Vehicle</button>
+        <button v-if="props.canEdit && store.selectedYear" class="app-button app-button--page-primary" type="button" @click="openAdd">＋ Add Vehicle</button>
       </div>
     </header>
 
@@ -26,7 +26,7 @@
       <div><strong>{{ store.selectedYear }} Draft</strong><span>Prepared from {{ selectedYearRecord?.preparedFromYear }}</span></div>
       <div class="draft-actions">
         <span class="draft-ready">Author unassigned · review the list before promotion</span>
-        <button v-if="props.canEdit" class="primary-button" type="button" :disabled="store.isSaving" @click="promoteDraft">Promote to Active</button>
+        <button v-if="props.canEdit" class="app-button app-button--page-primary" type="button" :disabled="store.isSaving" @click="promoteDraft">Promote to Active</button>
         <button v-if="props.canEdit" class="discard-button" type="button" :disabled="store.isSaving" @click="discardDraftOpen = true">Discard Draft</button>
       </div>
     </section>
@@ -60,7 +60,7 @@
             <label><span class="sr-only">Filter by status</span><select v-model="statusFilter"><option value="all">All statuses</option><option v-for="status in statusOptions" :key="status.value" :value="status.value">{{ status.label }}</option></select></label>
             <label><span class="sr-only">Filter by author</span><select v-model="authorFilter"><option value="all">All authors</option><option value="open">OPEN / Unassigned</option><option v-for="author in assignedAuthors" :key="author" :value="author">{{ author }}</option></select></label>
             <label>Group by<select v-model="groupingMode"><option value="none">None</option><option value="status">Status</option></select></label>
-            <button class="clear-filters-button" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
+            <button class="app-button app-button--filter-clear" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
           </div>
         </div>
 
@@ -68,7 +68,7 @@
         <div v-else-if="!filteredEntries.length" class="empty-state">
           <strong>{{ store.entries.length ? 'No vehicles match these filters.' : 'This Changeover list is empty.' }}</strong>
           <span v-if="!store.entries.length && props.canEdit">Add vehicles from the shared Catalog to start the list.</span>
-          <button v-if="!store.entries.length && props.canEdit" class="primary-button" type="button" @click="openAdd">＋ Add Vehicle</button>
+          <button v-if="!store.entries.length && props.canEdit" class="app-button app-button--page-primary" type="button" @click="openAdd">＋ Add Vehicle</button>
         </div>
         <template v-else>
           <div class="table-scroll desktop-changeover-list" role="region" tabindex="0" aria-label="Changeover list. Scroll horizontally to see all columns.">
@@ -390,8 +390,7 @@ h1 { margin: 0; font: 700 1.65rem/1.2 "Monda", sans-serif; }
 .heading-actions, .filters { display: flex; align-items: end; gap: 10px; }
 .year-picker, .filters label { display: grid; gap: 5px; color: var(--gray-dark-3); font-size: .76rem; font-weight: 600; }
 select, input { min-height: 36px; padding: 7px 10px; border: 1px solid var(--color-form-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-5); font: 400 .86rem "Asap", sans-serif; }
-.primary-button { min-height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 5px; background: var(--green-2); color: var(--white); font: 600 .84rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
-.primary-button:disabled, .secondary-button:disabled { cursor: not-allowed; opacity: .55; }
+.app-button--page-primary:disabled, .secondary-button:disabled { cursor: not-allowed; opacity: .55; }
 .secondary-button { min-height: 36px; padding: 0 12px; border: 1px solid var(--color-form-border); border-radius: 5px; background: var(--white); color: var(--gray-dark-3); font: 600 .82rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
 .draft-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border: 1px solid #e4c56b; border-radius: 7px; background: #fff8e4; color: #74530b; }
 .draft-banner > div:first-child { display: grid; gap: 3px; }
@@ -425,9 +424,6 @@ select, input { min-height: 36px; padding: 7px 10px; border: 1px solid var(--col
 .list-toolbar h2 { margin: 0; font: 700 1rem "Monda", sans-serif; }
 .list-toolbar p { margin: 3px 0 0; color: var(--gray-light-4); font-size: .76rem; }
 .filters { align-items: end; }
-.clear-filters-button { min-height: 36px; padding: 0 10px; border: 1px solid var(--color-form-border); border-radius: 6px; background: var(--white); color: var(--gray-dark-3); font: 600 .8rem "Asap", sans-serif; cursor: pointer; white-space: nowrap; }
-.clear-filters-button:hover:not(:disabled) { border-color: var(--green-2); color: var(--green-dark); }
-.clear-filters-button:disabled { opacity: .5; cursor: default; }
 .search-field input { width: 190px; }
 .table-scroll { overflow-x: auto; }
 .table-scroll:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

@@ -25,6 +25,7 @@ Status reconciled with project work through November 30, 2026. The app is live; 
 - Automated test suite now covers publication lifecycle and ordering, Changeover/Page Audit/Rankings workflows, role access, realtime collaboration updates, persisted row mapping, database import/migration contracts, and Rankings save/rollback behavior. UI/browser-level tests and tests against a live Supabase project are not included.
 - Visual/accessibility refinements implemented: Page Audit edit fields show state dots with matching screen-reader labels; task action popovers keep their white surface on hover; Manage Users rows are tinted by account state; reduced-motion preferences are respected throughout the app; Page Audit loading announces itself and table column headings are programmatically identified.
 - Manual visual/accessibility review completed; the updated screens, keyboard/screen-reader use, contrast, and reduced-motion behavior were reviewed.
+- Focused codebase simplification review completed; findings are in [CODEBASE_SIMPLIFICATION_REVIEW.md](CODEBASE_SIMPLIFICATION_REVIEW.md). Removed unused status code and repeated data helpers, reduced Page Audit checklist and button-style duplication, consolidated date formatting, and removed unreferenced CSS tokens. Large components and overlapping popover libraries were retained where their boundaries serve distinct workflows.
 - Active Work event tags are implemented for temporary groupings such as auto shows and press events. Editors can assign or remove tags, reuse tags already on Active Work tasks, filter by tag, group tasks by their first assigned tag inside each status section, and duplicate tagged tasks. Tag colors are consistent across the workboard and task editor, and tags clear automatically when a task is Published or Updated.
 
 ## Current priorities
@@ -34,7 +35,6 @@ No current-priority items remain.
 ## Remaining work
 
 - **Page Audit and Rankings exports:** support CSV and Excel where practical, sharing the same export data preparation so the two formats stay consistent. Export all rows matching the current search and filters, regardless of pagination, and allow anyone who can view the page to export. Page Audit should export one vehicle per row with its audit fields. Rankings should export one row per vehicle/segment placement, with separate Excel sheets for each body style. Use the agreed filename example. Keep the remaining design details open for discussion before implementation.
-- **Focused codebase simplification review:** look for redundant code and styling, and identify areas that may be over-engineered; recommend simplifications before making broad changes.
 - **Operational review:** verify backups and access controls, then confirm production workflows with the team.
 
 ## Additional ideas — timing TBD
@@ -44,7 +44,7 @@ No current-priority items remain.
 ## Post-launch follow-ups — timing TBD
 
 - **Realtime and performance follow-up (next week):** check that simultaneous edits do not move another user's scroll position or discard unsaved changes, and review expected workload plus load/search/update speed.
-- **Dependency security alerts:** check whether any of the app's software packages have known security vulnerabilities, then update or otherwise address affected packages.
+- **Dependency security alerts:** npm reported 21 advisories during the codebase cleanup (1 low, 4 moderate, 15 high, and 1 critical). Review the affected packages and decide on safe updates or other fixes; no automatic fixes were applied.
 - Publication history enhancements, update/version history, and links between later updates and existing MMPs.
 - Click an author to see their assigned tasks.
 - Page Audit conditional fields, evidence attachments, repeat-audit records, and change history. Also revisit the Edit Page Audit modal's field controls and conditional answer colors.

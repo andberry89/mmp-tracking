@@ -207,7 +207,7 @@ export function mapTask(row: DbTask): TaskDocument {
   }));
   const segments = row.model_year_vehicles.model_year_vehicle_segments
     ? row.model_year_vehicles.model_year_vehicle_segments
-      .flatMap((assignment) => Array.isArray(assignment.segments) ? assignment.segments : assignment.segments ? [assignment.segments] : [])
+      .flatMap((assignment) => relationToArray(assignment.segments))
       .map((segment) => segment.name)
     : row.model_year_vehicles.segments?.name ? [row.model_year_vehicles.segments.name] : [];
 
@@ -238,7 +238,7 @@ export function mapTask(row: DbTask): TaskDocument {
   };
 }
 
-async function fetchAllPages<T>(
+export async function fetchAllPages<T>(
   fetchPage: (from: number, to: number) => PromiseLike<QueryResult<T[]>>,
 ): Promise<T[]> {
   const rows: T[] = [];
@@ -251,4 +251,15 @@ async function fetchAllPages<T>(
     rows.push(...page);
     if (page.length < pageSize) return rows;
   }
+}
+
+/** Normalize a Supabase joined relation that can arrive as one row or a list. */
+export function relationToArray<T>(value: T | T[] | null | undefined): T[] {
+  if (value == null) return [];
+  return Array.isArray(value) ? value as T[] : [value as T];
+}
+
+/** Read the first row from a joined relation that can arrive as one row or a list. */
+export function firstRelation<T>(value: T | T[] | null | undefined): T | null {
+  return relationToArray(value)[0] ?? null;
 }
