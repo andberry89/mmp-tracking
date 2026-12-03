@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { Author, AuthorId, TaskDocument } from "@/types";
 import { useAuthorsStore } from "@/stores/authors";
+import { useDocumentsStore } from "@/stores/documents";
 import { applyTaskRules } from "@/utils/apply-task-rules";
 import { normalizeTaskTags } from "@/utils/normalize-task-tags";
 import { sortAuthors, sortDocuments, getActiveAuthors } from "@/utils/sort-functions";
+
+vi.mock("@/lib/supabase", () => ({ supabase: null, isSupabaseConfigured: false }));
 
 const author = (id: string, firstName: string, lastName: string, team: Author["team"]["slug"], active = true): Author => ({
   id: id as AuthorId,
@@ -82,6 +85,28 @@ describe("publication lifecycle rules", () => {
     expect(applyTaskRules(input).tags).toEqual(["New York Auto Show", "Pebble Beach"]);
     expect(applyTaskRules({ ...input, status: "published" }).tags).toEqual([]);
     expect(normalizeTaskTags(["a".repeat(55)])).toEqual(["a".repeat(50)]);
+  });
+});
+
+describe("task duplication", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("creates a published task's copy in Pending and keeps it in the active store", async () => {
+    const store = useDocumentsStore();
+    const original = task({
+      id: "published-accord",
+      status: "published",
+      published: true,
+      publishedDate: "2026-02-05T05:00:00Z",
+    });
+    store.setDocuments([original]);
+
+    const duplicate = await store.duplicateDocument(original.id, original);
+
+    expect(duplicate).toMatchObject({ status: "pending", published: false, publishedDate: "" });
+    expect(duplicate?.id).not.toBe(original.id);
+    expect(store.documents.map(({ id }) => id)).toContain(duplicate?.id);
+    expect(store.documents.find(({ id }) => id === original.id)?.status).toBe("published");
   });
 });
 
