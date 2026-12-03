@@ -278,6 +278,7 @@ const historyStore = usePublicationHistoryStore();
 const showModal = ref(false);
 const modalType = ref<"new" | "edit" | "duplicate" | "delete" | null>(null);
 const modalPayload = ref<TaskDocument | null>(null);
+const isDuplicating = ref(false);
 const draggedTaskId = ref<string | null>(null);
 const dragOverTarget = ref<TaskStatus | "published-history" | null>(null);
 const taskView = ref<"active" | "history">("active");
@@ -342,9 +343,22 @@ async function handleModalSave(payload: TaskDocument | NewTaskInput | EditTaskSu
   await saveTask(payload as TaskDocument);
 }
 
-function confirmDuplicate(task: TaskDocument) {
-  documentsStore.duplicateDocument(task.id, task);
-  closeModal();
+async function confirmDuplicate(task: TaskDocument) {
+  if (isDuplicating.value) return;
+  isDuplicating.value = true;
+  try {
+    const duplicate = await documentsStore.duplicateDocument(task.id, task);
+    if (!duplicate) return;
+
+    // Duplicates start in Pending, so take the user to the view where the new
+    // task can be found instead of leaving them in Published & Updated.
+    taskView.value = "active";
+    closeModal();
+  } catch (reason) {
+    documentsStore.error = reason instanceof Error ? reason.message : "Could not duplicate this task.";
+  } finally {
+    isDuplicating.value = false;
+  }
 }
 
 function confirmDelete() {
@@ -610,7 +624,7 @@ const modalProps = computed(() => {
     case "delete":
       return { title: "Delete Task", message: "Are you sure you want to delete this task?" };
     case "duplicate":
-      return { title: "Duplicate Task", task: modalPayload.value };
+      return { title: "Duplicate Task", task: modalPayload.value, busy: isDuplicating.value };
     default:
       return {};
   }

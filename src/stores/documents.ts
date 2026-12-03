@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, toRaw } from "vue";
 
 import { applyTaskRules } from "@/utils/apply-task-rules";
 import { sortDocuments } from "@/utils/sort-functions";
@@ -395,11 +395,15 @@ export const useDocumentsStore = defineStore("documents", () => {
   }
 
   async function duplicateDocument(id: string, baseDocument?: TaskDocument) {
+    error.value = null;
     const original = documents.value.find((doc) => doc.id === id) ?? baseDocument;
-    if (!original) return null;
+    if (!original) {
+      error.value = "This task is no longer available to duplicate.";
+      return null;
+    }
 
     const newDoc: TaskDocument = {
-      ...structuredClone(original),
+      ...structuredClone(toRaw(original)),
       id: crypto.randomUUID?.() ?? `dup-${Date.now()}`,
       status: "pending",
       new: true,
@@ -421,7 +425,13 @@ export const useDocumentsStore = defineStore("documents", () => {
         .filter((asset) => asset.kind === "material")
         .map(({ kind, label, url, notes }) => ({ kind, label, url, notes }));
       await loadDocuments();
-      return documents.value.find((document) => document.id === newDoc.id) ?? newDoc;
+      const savedDocument = documents.value.find((document) => document.id === newDoc.id);
+      if (savedDocument) return savedDocument;
+
+      // Keep a successful duplicate visible even if the follow-up list refresh
+      // does not return it (for example, because that refresh failed).
+      upsertDocument(newDoc);
+      return newDoc;
     }
 
     insertDocument(newDoc);

@@ -41,6 +41,7 @@ No current-priority items remain.
 
 - Editor profile pictures with upload size/type restrictions and cropping.
 - Expand exports with optional column-value filters, such as exporting only Page Audit rows where Lead Image Pricing is estimated.
+- **Explore automated reports:** Let Editors configure a report recipient, report and filter parameters, start date/time, and frequency; view, edit, or cancel scheduled reports from a dashboard. Initial use case: email Carlos two spreadsheets monthly, one for published MMP pages where the Page Audit Video value is Yes and one where it is No.
 
 ## Post-launch follow-ups — timing TBD
 
