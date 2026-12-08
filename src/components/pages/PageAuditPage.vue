@@ -81,8 +81,13 @@
       </div>
     </section>
 
-    <BaseModal v-model="modalOpen" :title="modalTitle" size="xl" :click-to-close="false" :esc-to-close="false" @close="closeModal">
-      <form class="audit-form" @submit.prevent="saveEntry">
+    <BaseModal v-model="modalOpen" :title="modalTitle" :size="confirmingRemoval ? 'sm' : 'xl'" :click-to-close="false" :esc-to-close="false" @close="closeModal">
+      <div v-if="confirmingRemoval && editingEntry" class="remove-confirmation">
+        <p>Remove <strong>{{ editingEntry.modelYear }} {{ editingEntry.make }} {{ editingEntry.model }}</strong> from Page Audit?</p>
+        <p>This permanently deletes its audit answers and notes. The Catalog vehicle, shared URL, Rankings, and publication tasks remain.</p>
+        <ErrorNotice v-if="auditStore.error" compact>{{ auditStore.error }}</ErrorNotice>
+      </div>
+      <form v-else class="audit-form" @submit.prevent="saveEntry">
         <div v-if="modalMode === 'add'" class="form-section">
           <label class="field-label">Vehicle <span class="required-mark">*</span>
             <select v-model="draftVehicleId" required>
@@ -163,7 +168,12 @@
 
       </form>
       <template #footer>
-        <div class="modal-actions">
+        <div v-if="confirmingRemoval" class="modal-actions">
+          <button type="button" class="secondary-button" :disabled="auditStore.isSaving" @click="cancelRemoval">Back</button>
+          <button type="button" class="app-button app-button--danger" :disabled="auditStore.isSaving" @click="removeEntry">{{ auditStore.isSaving ? 'Removing…' : 'Remove audit' }}</button>
+        </div>
+        <div v-else class="modal-actions">
+          <button v-if="canEdit && modalMode === 'edit'" type="button" class="remove-audit-button" :disabled="auditStore.isSaving" @click="confirmRemoval">Remove from Page Audit</button>
           <button type="button" class="secondary-button" @click="closeModal">Cancel</button>
           <button type="button" class="app-button app-button--page-primary" :disabled="!canSave || auditStore.isSaving" @click="saveEntry">{{ auditStore.isSaving ? 'Saving…' : 'Save audit' }}</button>
         </div>
@@ -250,6 +260,7 @@ const exportError = ref("");
 const selectedYear = ref<number>(catalog.modelYearRecords.find((year) => year.isDefault)?.year ?? catalog.modelYears[0] ?? 2027);
 const modalOpen = ref(false);
 const modalMode = ref<"add" | "edit">("add");
+const confirmingRemoval = ref(false);
 const editingEntry = ref<PageAuditEntry | null>(null);
 const draftVehicleId = ref("");
 const draft = reactive({
@@ -264,7 +275,7 @@ const draft = reactive({
   doubleCheckInfo: false,
   auditNotes: "",
 });
-const modalTitle = computed(() => modalMode.value === "add" ? "Add Vehicle to Page Audit" : "Edit Page Audit");
+const modalTitle = computed(() => confirmingRemoval.value ? "Remove from Page Audit" : modalMode.value === "add" ? "Add Vehicle to Page Audit" : "Edit Page Audit");
 const queryValue = computed(() => query.value.trim().toLowerCase());
 const filtersAreClear = computed(() => !queryValue.value && statusFilter.value === "all");
 const doubleCheckCount = computed(() => auditStore.entries.filter((entry) => entry.doubleCheckInfo).length);
@@ -372,6 +383,7 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 function openAdd() {
+  confirmingRemoval.value = false;
   modalMode.value = "add";
   editingEntry.value = null;
   draftVehicleId.value = availableVehicles.value[0]?.id ?? "";
@@ -381,6 +393,7 @@ function openAdd() {
   modalOpen.value = true;
 }
 function openEdit(entry: PageAuditEntry) {
+  confirmingRemoval.value = false;
   modalMode.value = "edit";
   editingEntry.value = entry;
   draftVehicleId.value = entry.modelYearVehicleId;
@@ -401,7 +414,16 @@ function openEdit(entry: PageAuditEntry) {
 function resetDraft() {
   Object.assign(draft, { pageStatus: "", publicUrl: "", checklist: {}, awards: { tenBest: false, editorsChoice: false, evOfTheYear: false }, rating: null, authorSelection: "", auditorInitials: "", auditedAt: "", doubleCheckInfo: false, auditNotes: "" });
 }
-function closeModal() { modalOpen.value = false; }
+function closeModal() { if (!auditStore.isSaving) { modalOpen.value = false; confirmingRemoval.value = false; } }
+function confirmRemoval() { auditStore.error = null; confirmingRemoval.value = true; }
+function cancelRemoval() { auditStore.error = null; confirmingRemoval.value = false; }
+async function removeEntry() {
+  if (!editingEntry.value || auditStore.isSaving) return;
+  try {
+    await auditStore.removeEntry(editingEntry.value.id);
+    closeModal();
+  } catch { /* Keep the confirmation open with the error visible. */ }
+}
 async function saveEntry() {
   const vehicle = activeModalVehicle.value;
   if (!vehicle) return;
@@ -535,6 +557,10 @@ select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid
 .shared-link-note { display: grid; gap: 4px; color: var(--gray-light-4); font-size: .75rem; overflow-wrap: anywhere; }
 .shared-link-note a { color: var(--blue-3, #277da1); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.remove-audit-button { margin-right: auto; border: 0; background: transparent; color: var(--red); font: 600 .84rem "Asap", sans-serif; cursor: pointer; }
+.remove-audit-button:hover { text-decoration: underline; }
+.remove-confirmation { display: grid; gap: 12px; color: var(--gray-dark-3); line-height: 1.5; }
+.remove-confirmation p { margin: 0; }
 @media (max-width: 1100px) { .list-toolbar { align-items: flex-start; flex-direction: column; } .filters { flex-wrap: wrap; } .form-grid--meta { grid-template-columns: repeat(3, minmax(120px, 1fr)); } .checklist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .page-heading { align-items: flex-start; flex-direction: column; } .heading-actions { width: 100%; } .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-grid--meta, .checklist-grid { grid-template-columns: 1fr; } .audit-form { gap: 14px; } .modal-actions { flex-wrap: wrap; } .modal-actions button { flex: 1 1 120px; } .export-actions { width: 100%; } .export-actions button { flex: 1; } }
 </style>
