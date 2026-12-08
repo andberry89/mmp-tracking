@@ -185,7 +185,40 @@
         </div>
 
         <div v-else-if="selectedModel" class="detail-content">
-          <h3>Model years and Segments</h3>
+          <div class="detail-years-heading">
+            <h3>Model years and Segments</h3>
+            <button v-if="canEdit && !addingModelYear" type="button" class="button button--primary" @click="startAddModelYear">+ Add model year</button>
+          </div>
+          <form v-if="canEdit && addingModelYear" class="detail-edit-form detail-add-year" @submit.prevent="addModelYearFromDetails">
+            <label>Model year
+              <select v-model.number="newVehicleYear" required>
+                <option disabled :value="null">Select a year</option>
+                <option v-for="year in availableYearsForSelectedModel" :key="year" :value="year">{{ year }}</option>
+              </select>
+            </label>
+            <p v-if="!availableYearsForSelectedModel.length" class="form-hint">All available years are already assigned. Add a year under Model-year settings if needed.</p>
+            <fieldset class="segment-picker">
+              <legend>Segments <span>{{ vehicleSegmentIds.length }} selected</span></legend>
+              <div class="segment-picker__groups">
+                <section v-for="group in vehicleSegmentGroups" :key="group.key" class="segment-picker__group">
+                  <h4>{{ group.label }}</h4>
+                  <div class="segment-picker__options">
+                    <label v-for="segment in group.segments" :key="segment.id" class="segment-option" :class="{ 'segment-option--selected': vehicleSegmentIds.includes(segment.id) }">
+                      <input v-model="vehicleSegmentIds" type="checkbox" :value="segment.id" />
+                      <span>{{ segment.name }}</span>
+                    </label>
+                  </div>
+                </section>
+                <p v-if="!vehicleSegmentGroups.length" class="segment-picker__empty">No active segments available.</p>
+              </div>
+            </fieldset>
+            <label>Rating<select v-model="vehicleRating"><option value="">Not rated</option><option v-for="rating in ratingOptions" :key="rating" :value="String(rating)">{{ rating.toFixed(1) }}</option></select></label>
+            <ErrorNotice v-if="detailError" compact>{{ detailError }}</ErrorNotice>
+            <div class="form-actions">
+              <button type="button" class="button button--quiet" :disabled="savingVehicleYear" @click="cancelAddModelYear">Cancel</button>
+              <button type="submit" class="button button--primary" :disabled="savingVehicleYear || !availableYearsForSelectedModel.length">{{ savingVehicleYear ? 'Saving…' : 'Add model year' }}</button>
+            </div>
+          </form>
           <article v-for="vehicle in vehicleYearsForModel(selectedModel.id)" :key="vehicle.id" class="detail-year-row">
             <div><strong>{{ vehicle.modelYear }}</strong><span>{{ vehicle.segment || 'No Segment assigned' }}</span><span>Rating {{ vehicle.rating ?? '—' }}</span><span class="detail-awards"><img v-if="vehicle.awards.ten_best.includes(vehicle.modelYear)" :src="tenBestLogo" alt="10 Best" /><img v-if="vehicle.awards.editors_choice.includes(vehicle.modelYear)" :src="editorsChoiceLogo" alt="Editors’ Choice" /><img v-if="vehicle.awards.ev_of_the_year.includes(vehicle.modelYear)" :src="evOfTheYearLogo" alt="EV of the Year" /><small v-if="!vehicle.awards.ten_best.includes(vehicle.modelYear) && !vehicle.awards.editors_choice.includes(vehicle.modelYear) && !vehicle.awards.ev_of_the_year.includes(vehicle.modelYear)">No awards recorded for {{ vehicle.modelYear }}</small></span></div>
             <button v-if="canEdit" type="button" class="button button--quiet" @click="startSegmentEdit(vehicle)">{{ editingVehicleYearId === vehicle.id ? 'Editing' : 'Edit Details' }}</button>
@@ -255,6 +288,9 @@ const vehicleAwards = ref({ ten_best: false, editorsChoice: false, evOfTheYear: 
 const ratingOptions = Array.from({ length: 19 }, (_, index) => 1 + index * 0.5);
 const editingId = ref<string | null>(null);
 const editingVehicleYearId = ref<string | null>(null);
+const addingModelYear = ref(false);
+const newVehicleYear = ref<number | null>(null);
+const detailError = ref("");
 const saving = ref(false);
 const savingYear = ref(false);
 const savingVehicleYear = ref(false);
@@ -285,6 +321,10 @@ const detailOpen = computed(() => Boolean(selectedMake.value || selectedModel.va
 const detailType = computed(() => selectedMake.value ? "Make" : selectedModel.value ? "Model" : "Segment");
 const detailTitle = computed(() => selectedMake.value?.name ?? (selectedModel.value ? `${selectedModel.value.name} (${selectedModel.value.make})` : selectedSegment.value?.name ?? ""));
 const detailActive = computed(() => selectedMake.value?.active ?? selectedModel.value?.active ?? selectedSegment.value?.active ?? null);
+const availableYearsForSelectedModel = computed(() => {
+  const assigned = new Set(selectedModel.value ? vehicleYearsForModel(selectedModel.value.id).map((vehicle) => vehicle.modelYear) : []);
+  return catalogStore.modelYears.filter((year) => !assigned.has(year));
+});
 
 function statusMatches(active: boolean) {
   return statusFilter.value === "all" || (statusFilter.value === "active" ? active : !active);
@@ -353,13 +393,52 @@ function resetForm() {
 }
 function openAddForm() { resetForm(); formOpen.value = true; }
 function closeForm() { formOpen.value = false; resetForm(); }
-function closeDetails() { selectedMake.value = null; selectedModel.value = null; selectedSegment.value = null; editingVehicleYearId.value = null; }
+function closeDetails() { selectedMake.value = null; selectedModel.value = null; selectedSegment.value = null; editingVehicleYearId.value = null; cancelAddModelYear(); }
 function editMake(item: MakeOption) { editingId.value = item.id; name.value = item.name; formOpen.value = true; }
 function editSegment(item: SegmentOption) { editingId.value = item.id; name.value = item.name; bodyStyle.value = item.bodyStyle ?? "cars"; formOpen.value = true; }
 function editModel(item: ModelOption) { editingId.value = item.id; name.value = item.name; makeId.value = item.makeId; formOpen.value = true; }
 function editAuthor(author: Author) { editingId.value = author.id; firstName.value = author.firstName; lastName.value = author.lastName; team.value = author.team.slug; formOpen.value = true; }
 function openVehicleModel(modelId: string) { selectedSegment.value = null; selectedModel.value = catalogStore.models.find((item) => item.id === modelId) ?? null; }
-function startSegmentEdit(item: ModelYearVehicleOption) { editingVehicleYearId.value = item.id; vehicleModelId.value = item.modelId; vehicleYear.value = item.modelYear; vehicleSegmentIds.value = item.segments.map((segment) => segment.id); vehicleRating.value = item.rating === null ? "" : String(item.rating); vehicleAwards.value = { ten_best: item.awards.ten_best.includes(item.modelYear), editorsChoice: item.awards.editors_choice.includes(item.modelYear), evOfTheYear: item.awards.ev_of_the_year.includes(item.modelYear) }; }
+function startSegmentEdit(item: ModelYearVehicleOption) { cancelAddModelYear(); editingVehicleYearId.value = item.id; vehicleModelId.value = item.modelId; vehicleYear.value = item.modelYear; vehicleSegmentIds.value = item.segments.map((segment) => segment.id); vehicleRating.value = item.rating === null ? "" : String(item.rating); vehicleAwards.value = { ten_best: item.awards.ten_best.includes(item.modelYear), editorsChoice: item.awards.editors_choice.includes(item.modelYear), evOfTheYear: item.awards.ev_of_the_year.includes(item.modelYear) }; }
+function startAddModelYear() {
+  editingVehicleYearId.value = null;
+  newVehicleYear.value = null;
+  vehicleSegmentIds.value = [];
+  vehicleRating.value = "";
+  detailError.value = "";
+  addingModelYear.value = true;
+}
+function cancelAddModelYear() {
+  addingModelYear.value = false;
+  newVehicleYear.value = null;
+  detailError.value = "";
+}
+async function addModelYearFromDetails() {
+  const model = selectedModel.value;
+  const year = newVehicleYear.value;
+  if (!model || year === null) return;
+  if (!availableYearsForSelectedModel.value.includes(year)) {
+    detailError.value = "This model year is already assigned. Edit its details below.";
+    return;
+  }
+  savingVehicleYear.value = true;
+  detailError.value = "";
+  let yearSaved = false;
+  try {
+    await catalogStore.saveModelYearVehicle({ modelId: model.id, modelYear: year, segmentIds: vehicleSegmentIds.value });
+    yearSaved = true;
+    const vehicle = catalogStore.modelYearVehicles.find((item) => item.modelId === model.id && item.modelYear === year);
+    if (vehicleRating.value) {
+      if (!vehicle) throw new Error("The saved model year could not be reloaded.");
+      await catalogStore.saveModelYearRating(vehicle.id, Number(vehicleRating.value));
+    }
+    cancelAddModelYear();
+  } catch (reason) {
+    detailError.value = yearSaved
+      ? "The model year was added, but its rating could not be saved. Edit its details below to try again."
+      : reason instanceof Error ? reason.message : "Could not add this model year.";
+  } finally { savingVehicleYear.value = false; }
+}
 
 async function saveRecord() {
   saving.value = true; pageError.value = "";
@@ -525,6 +604,10 @@ function closePopover(_event: Event, element?: HTMLElement) {
 .detail-state { display: inline-flex; align-items: center; gap: 7px; color: var(--gray-dark-3); font-size: 0.82rem; }
 .detail-content { padding: 20px 24px; }
 .detail-content h3 { margin: 0 0 12px; color: var(--gray-dark-5); font: 700 0.95rem "Monda", sans-serif; }
+.detail-years-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.detail-years-heading h3 { margin: 0; }
+.detail-add-year { margin: 0 0 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 7px; }
+.form-hint { margin: 0; color: var(--gray-light-4); font-size: 0.8rem; }
 .detail-record { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 10px; border: 0; border-bottom: 1px solid var(--color-divider); background: transparent; color: var(--gray-dark-5); text-align: left; cursor: pointer; }
 .detail-record:hover { background: var(--gray-light-1); }
 .detail-record > span:first-child { display: grid; gap: 3px; }
