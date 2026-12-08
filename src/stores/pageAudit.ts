@@ -180,6 +180,27 @@ export const usePageAuditStore = defineStore("pageAudit", () => {
     await save(empty);
   }
 
+  async function removeEntry(id: string) {
+    isSaving.value = true;
+    error.value = null;
+    try {
+      if (!supabase || !isSupabaseConfigured) {
+        throw new Error("Removing a Page Audit entry requires the configured Supabase database.");
+      }
+      const result = await supabase.from("page_audit_entries").delete().eq("id", id).select("id").maybeSingle();
+      if (result.error) throw result.error;
+      if (!result.data) throw new Error("The audit could not be removed. It may have already been removed or you may not have permission.");
+      entries.value = entries.value.filter((entry) => entry.id !== id);
+    } catch (reason) {
+      error.value = reason instanceof Error ? reason.message
+        : typeof reason === "object" && reason !== null && "message" in reason && typeof reason.message === "string"
+          ? reason.message : "Unable to remove this Page Audit entry.";
+      throw reason;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
   function subscribeToChanges() {
     if (!supabase || !isSupabaseConfigured || realtimeChannel) return;
     realtimeChannel = supabase.channel("page-audit-live")
@@ -195,7 +216,7 @@ export const usePageAuditStore = defineStore("pageAudit", () => {
     realtimeChannel = null;
   }
 
-  return { entries, deadModelYearVehicleIds, selectedYear, isLoading, isSaving, error, load, save, addVehicle, subscribeToChanges, stopRealtime };
+  return { entries, deadModelYearVehicleIds, selectedYear, isLoading, isSaving, error, load, save, addVehicle, removeEntry, subscribeToChanges, stopRealtime };
 });
 
 export function mapPageAuditRow(row: DbPageAuditEntry): PageAuditEntry {
