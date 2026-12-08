@@ -24,10 +24,13 @@
 
         <label>
           <span class="field-label">Model Year <span class="required">*</span></span>
-          <select v-model.number="modelYear" required>
+          <select v-model.number="modelYear" required :disabled="!modelId || !yearsForSelectedModel.length" aria-describedby="model-year-help">
             <option disabled :value="null">Select a year</option>
-            <option v-for="year in modelYears" :key="year" :value="year">{{ year }}</option>
+            <option v-for="year in yearsForSelectedModel" :key="year" :value="year">{{ year }}</option>
           </select>
+          <span id="model-year-help" class="form-hint" v-if="selectedModel">
+            {{ yearsForSelectedModel.length ? 'Missing a year? Add it in Catalog → Models.' : 'No model years are assigned. Add one in Catalog → Models first.' }}
+          </span>
         </label>
 
         <label>
@@ -119,9 +122,6 @@
       </section>
 
       <ErrorNotice v-if="formError || error" compact>{{ formError || error }}</ErrorNotice>
-      <p v-if="selectedModel && modelYear !== null && !selectedModelYearVehicle" class="form-hint" role="status">
-        Add this Make, Model, and Model Year in Catalog → Models before creating the task.
-      </p>
       <p v-if="!makes.length || !modelYears.length" class="form-hint">
         Vehicle options are not loaded yet. An Editor needs to add the catalog data first.
       </p>
@@ -192,6 +192,9 @@ const formError = ref("");
 const modelsForSelectedMake = computed(() => props.models.filter((model) => model.makeId === makeId.value));
 const selectedMake = computed(() => props.makes.find((make) => make.id === makeId.value));
 const selectedModel = computed(() => props.models.find((model) => model.id === modelId.value));
+const yearsForSelectedModel = computed(() => [...new Set(props.modelYearVehicles
+  .filter((vehicle) => vehicle.modelId === modelId.value && vehicle.makeId === makeId.value)
+  .map((vehicle) => vehicle.modelYear))].sort((a, b) => b - a));
 const selectedModelYearVehicle = computed(() => props.modelYearVehicles.find(
   (item) => item.modelId === modelId.value && item.modelYear === modelYear.value
 ));
