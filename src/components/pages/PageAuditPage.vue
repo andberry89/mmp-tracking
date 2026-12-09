@@ -81,7 +81,7 @@
       </div>
     </section>
 
-    <BaseModal v-model="modalOpen" :title="modalTitle" :size="confirmingRemoval ? 'sm' : 'xl'" :click-to-close="false" :esc-to-close="false" @close="closeModal">
+    <BaseModal v-model="modalOpen" :title="modalTitle" :size="confirmingRemoval ? 'sm' : 'xl'" :click-to-close="false" :esc-to-close="false" @opened="focusVehicleSearch" @close="closeModal">
       <div v-if="confirmingRemoval && editingEntry" class="remove-confirmation">
         <p>Remove <strong>{{ editingEntry.modelYear }} {{ editingEntry.make }} {{ editingEntry.model }}</strong> from Page Audit?</p>
         <p>This permanently deletes its audit answers and notes. The Catalog vehicle, shared URL, Rankings, and publication tasks remain.</p>
@@ -89,12 +89,22 @@
       </div>
       <form v-else class="audit-form" @submit.prevent="saveEntry">
         <div v-if="modalMode === 'add'" class="form-section">
-          <label class="field-label">Vehicle <span class="required-mark">*</span>
-            <select v-model="draftVehicleId" required>
-              <option value="">Choose a Make / Model / Year</option>
-              <option v-for="vehicle in availableVehicles" :key="vehicle.id" :value="vehicle.id">{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.modelYear }}</option>
-            </select>
+          <label class="field-label" for="audit-vehicle-search">Find a vehicle <span class="required-mark">*</span>
+            <input id="audit-vehicle-search" ref="vehicleSearchInput" v-model="vehicleSearch" type="search" placeholder="Search make or model" autocomplete="off" @input="clearVehicleSelection" />
           </label>
+          <div v-if="activeModalVehicle" class="selected-audit-vehicle" role="status">
+            <span><strong>{{ activeModalVehicle.make }} {{ activeModalVehicle.model }}</strong> · {{ activeModalVehicle.modelYear }}</span>
+            <button type="button" class="vehicle-change-button" @click="clearVehicleSelection">Change</button>
+          </div>
+          <fieldset v-else-if="vehicleSearch.trim() && matchingVehicles.length" class="audit-vehicle-results">
+            <legend>Choose a vehicle</legend>
+            <label v-for="vehicle in matchingVehicles" :key="vehicle.id" class="audit-vehicle-option">
+              <input v-model="draftVehicleId" type="radio" name="audit-vehicle" :value="vehicle.id" />
+              <span><strong>{{ vehicle.make }} {{ vehicle.model }}</strong><small>{{ vehicle.segment || 'Segment not set' }}</small></span>
+            </label>
+          </fieldset>
+          <p v-else-if="vehicleSearch.trim()" class="field-hint" role="status">No available vehicles match. Check that the {{ selectedYear }} model is in Catalog, isn’t already on this audit, and isn’t marked Dead in Changeover.</p>
+          <p v-else class="field-hint">Search for a {{ selectedYear }} vehicle that isn’t already on this audit.</p>
         </div>
         <div v-else-if="editingEntry" class="modal-vehicle-heading"><strong>{{ editingEntry.make }} {{ editingEntry.model }}</strong><span>{{ selectedYear }} · {{ editingEntry.segment || 'Segment not set' }}</span></div>
 
@@ -263,6 +273,8 @@ const modalMode = ref<"add" | "edit">("add");
 const confirmingRemoval = ref(false);
 const editingEntry = ref<PageAuditEntry | null>(null);
 const draftVehicleId = ref("");
+const vehicleSearch = ref("");
+const vehicleSearchInput = ref<HTMLInputElement | null>(null);
 const draft = reactive({
   pageStatus: "",
   publicUrl: "",
@@ -292,10 +304,14 @@ const availableVehicles = computed(() => catalog.modelYearVehicles
     && !auditStore.deadModelYearVehicleIds.includes(vehicle.id)
     && !auditStore.entries.some((entry) => entry.modelYearVehicleId === vehicle.id))
   .sort((a, b) => a.make.localeCompare(b.make) || a.model.localeCompare(b.model)));
+const matchingVehicles = computed(() => {
+  const search = vehicleSearch.value.trim().toLocaleLowerCase();
+  return search ? availableVehicles.value.filter((vehicle) => `${vehicle.make} ${vehicle.model}`.toLocaleLowerCase().includes(search)) : [];
+});
 const activeModalVehicle = computed(() => modalMode.value === "edit"
   ? catalog.modelYearVehicles.find((vehicle) => vehicle.id === editingEntry.value?.modelYearVehicleId) ?? null
   : availableVehicles.value.find((vehicle) => vehicle.id === draftVehicleId.value) ?? null);
-const canSave = computed(() => modalMode.value === "edit" || Boolean(draftVehicleId.value));
+const canSave = computed(() => Boolean(activeModalVehicle.value));
 
 onMounted(() => {
   if (!catalog.modelYearRecords.length) void catalog.loadCatalog();
@@ -386,12 +402,17 @@ function openAdd() {
   confirmingRemoval.value = false;
   modalMode.value = "add";
   editingEntry.value = null;
-  draftVehicleId.value = availableVehicles.value[0]?.id ?? "";
+  draftVehicleId.value = "";
+  vehicleSearch.value = "";
   resetDraft();
   draft.rating = activeModalVehicle.value?.rating ?? null;
   draft.publicUrl = activeModalVehicle.value?.publicUrl ?? "";
   modalOpen.value = true;
 }
+function focusVehicleSearch() {
+  if (modalMode.value === "add") vehicleSearchInput.value?.focus();
+}
+function clearVehicleSelection() { draftVehicleId.value = ""; }
 function openEdit(entry: PageAuditEntry) {
   confirmingRemoval.value = false;
   modalMode.value = "edit";
@@ -539,6 +560,17 @@ select, input, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid
 .field-label input, .field-label select, .field-label textarea { width: 100%; }
 .field-label textarea { min-height: 76px; resize: vertical; }
 .field-hint { color: var(--gray-light-4); font-size: .72rem; font-weight: 400; }
+.form-section .field-hint { display: block; margin: 7px 0 0; }
+.audit-vehicle-results { display: grid; max-height: 200px; overflow-y: auto; gap: 3px; margin: 8px 0 0; padding: 6px; border: 1px solid var(--color-border); border-radius: 6px; }
+.audit-vehicle-results legend { padding: 0 4px; color: var(--gray-dark-3); font-size: .75rem; font-weight: 600; }
+.audit-vehicle-option { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 5px; cursor: pointer; }
+.audit-vehicle-option:hover, .audit-vehicle-option:focus-within { background: var(--white-soft); }
+.audit-vehicle-option input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--green-2); }
+.audit-vehicle-option span { display: grid; gap: 2px; color: var(--gray-dark-3); font-size: .84rem; }
+.audit-vehicle-option small { color: var(--gray-light-4); font-size: .73rem; }
+.selected-audit-vehicle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 9px 10px; border: 1px solid #b6d6a8; border-radius: 6px; background: #f2f8ef; color: var(--gray-dark-3); font-size: .84rem; }
+.vehicle-change-button { border: 0; background: transparent; color: var(--green-dark-2); font-weight: 600; cursor: pointer; }
+.vehicle-change-button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .required-mark { color: #c9483f; }
 .modal-vehicle-heading { display: grid; gap: 3px; padding-bottom: 12px; border-bottom: 1px solid var(--color-divider); }
 .modal-vehicle-heading strong { font: 700 1rem "Monda", sans-serif; }
