@@ -29,6 +29,7 @@ Status reconciled with project work through November 30, 2026. The app is live; 
 - Active Work event tags are implemented for temporary groupings such as auto shows and press events. Editors can assign or remove tags, reuse tags already on Active Work tasks, filter by tag, group tasks by their first assigned tag inside each status section, and duplicate tagged tasks. Tag colors are consistent across the workboard and task editor, and tags clear automatically when a task is Published or Updated.
 - Page Audit and Rankings can be exported by any viewer as CSV or Excel. Exports include all rows matching current filters and search, independent of pagination. Page Audit exports one vehicle per row with audit fields; Rankings exports one row per vehicle/segment placement, with Excel sheets split by body style and award years included.
 - Adding a vehicle to Page Audit uses a make/model search and an explicit selection instead of a long dropdown.
+- Changeover lists can be exported as CSV or Excel with the current search, filters, and ordering.
 
 ## Current priorities
 
@@ -36,7 +37,6 @@ No current-priority items remain.
 
 ## Remaining work
 
-- **Export Changeover:** Add CSV and Excel exports for Changeover lists.
 - **Operational review:** verify backups and access controls, then confirm production workflows with the team.
 
 ## Additional ideas — timing TBD

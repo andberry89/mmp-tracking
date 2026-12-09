@@ -21,6 +21,7 @@
       <span><strong>Preparing {{ (store.selectedYear ?? 0) + 1 }} draft…</strong> Merging Changeover and Page Audit records.</span>
     </div>
     <ErrorNotice v-if="store.error">{{ store.error }}</ErrorNotice>
+    <ErrorNotice v-if="exportError">{{ exportError }}</ErrorNotice>
     <div v-if="annualActionMessage" class="action-notice" role="status">{{ annualActionMessage }}</div>
     <section v-if="isPreparedDraft" class="draft-banner" aria-label="Changeover draft status">
       <div><strong>{{ store.selectedYear }} Draft</strong><span>Prepared from {{ selectedYearRecord?.preparedFromYear }}</span></div>
@@ -61,6 +62,10 @@
             <label><span class="sr-only">Filter by author</span><select v-model="authorFilter"><option value="all">All authors</option><option value="open">OPEN / Unassigned</option><option v-for="author in assignedAuthors" :key="author" :value="author">{{ author }}</option></select></label>
             <label>Group by<select v-model="groupingMode"><option value="none">None</option><option value="status">Status</option></select></label>
             <button class="app-button app-button--filter-clear" type="button" :disabled="filtersAreClear" @click="clearFilters">Clear filters</button>
+            <div class="export-actions" aria-label="Export Changeover">
+              <button class="app-button app-button--filter-clear" type="button" :disabled="store.isLoading || !filteredEntries.length" @click="exportCsv">Export CSV</button>
+              <button class="app-button app-button--filter-clear" type="button" :disabled="store.isLoading || !filteredEntries.length" @click="exportExcel">Export Excel</button>
+            </div>
           </div>
         </div>
 
@@ -172,6 +177,8 @@ import type { AuthorId, AuthorsByTeamGroup, GroupedAuthors, TaskDocument } from 
 import ChangeoverEntryModal from "@/components/changeover/ChangeoverEntryModal.vue";
 import BaseModal from "@/components/common/BaseModal.vue";
 import ErrorNotice from "@/components/common/ErrorNotice.vue";
+import { changeoverExportHeaders, changeoverExportRows } from "@/utils/changeover-export";
+import { downloadCsv, downloadExcel, localDateStamp } from "@/utils/table-export";
 
 const props = withDefaults(defineProps<{
   canEdit?: boolean;
@@ -184,6 +191,7 @@ const catalog = useCatalogStore();
 const authorsStore = useAuthorsStore();
 const documentsStore = useDocumentsStore();
 const query = ref("");
+const exportError = ref("");
 const statusFilter = ref<ChangeoverStatus | "all">("all");
 const authorFilter = ref<string>("all");
 const groupingMode = ref<"none" | "status">("none");
@@ -310,6 +318,18 @@ function openAdd() {
 }
 function openEdit(entry: ChangeoverEntry) { modalMode.value = "edit"; editingEntry.value = entry; modalOpen.value = true; }
 function statusLabel(value: ChangeoverStatus) { return statusOptions.find((status) => status.value === value)?.label ?? value; }
+function exportFilename(extension: "csv" | "xlsx") { return `changeover-${store.selectedYear ?? "year"}-${localDateStamp()}.${extension}`; }
+function exportCsv() {
+  exportError.value = "";
+  try { downloadCsv(exportFilename("csv"), changeoverExportHeaders, changeoverExportRows(filteredEntries.value, statusLabel)); }
+  catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Changeover as CSV."; }
+}
+async function exportExcel() {
+  exportError.value = "";
+  try {
+    await downloadExcel(exportFilename("xlsx"), [{ name: `Changeover ${store.selectedYear ?? ""}`, headers: changeoverExportHeaders, rows: changeoverExportRows(filteredEntries.value, statusLabel) }]);
+  } catch (reason) { exportError.value = reason instanceof Error ? reason.message : "Could not export Changeover as Excel."; }
+}
 function authorInitials(label: string) {
   const normalized = label.trim().toLowerCase();
   const author = authorsStore.allAuthors.find((item) => item.label.toLowerCase() === normalized || item.lastName.toLowerCase() === normalized);
@@ -423,7 +443,8 @@ select, input { min-height: 36px; padding: 7px 10px; border: 1px solid var(--col
 .list-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding: 16px 17px; border-bottom: 1px solid var(--color-border); }
 .list-toolbar h2 { margin: 0; font: 700 1rem "Monda", sans-serif; }
 .list-toolbar p { margin: 3px 0 0; color: var(--gray-light-4); font-size: .76rem; }
-.filters { align-items: end; }
+.filters { align-items: end; flex-wrap: wrap; }
+.export-actions { display: flex; gap: 6px; }
 .search-field input { width: 190px; }
 .table-scroll { overflow-x: auto; }
 .table-scroll:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
@@ -531,6 +552,8 @@ a.changeover-card__vehicle:hover { color: var(--blue-3, #277da1); text-decoratio
   .draft-banner, .draft-actions, .modal-footer { flex-direction: column; }
   .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .filters > * { min-width: 0; }
+  .export-actions { grid-column: 1 / -1; }
+  .export-actions button { flex: 1; }
   .filters select, .filters input { width: 100%; min-width: 0; }
 }
 </style>
