@@ -164,6 +164,7 @@ import { ref, watch, computed } from "vue";
 import BaseModal from "@/components/common/BaseModal.vue";
 import ErrorNotice from "@/components/common/ErrorNotice.vue";
 import TaskTagEditor from "@/components/task/TaskTagEditor.vue";
+import { embargoFromInput, embargoInputParts } from "@/utils/task-datetime";
 import type { TaskAsset, TaskDocument, TaskResourceInput } from "@/types";
 import { statuses as taskStatuses } from "@/constants";
 
@@ -211,6 +212,7 @@ watch(
   () => props.task,
   (t) => {
     editableTask.value = { ...t, tags: [...(t.tags ?? [])] };
+    setEmbargoInputs(t.embargoDate);
     publishedDateInput.value = toLocalDateTimeInput(t.publishedDate);
     newResources.value = [];
   }
@@ -219,50 +221,19 @@ watch(
 watch(() => props.modelValue, (isOpen) => {
   if (isOpen) {
     editableTask.value = { ...props.task, tags: [...(props.task.tags ?? [])] };
+    setEmbargoInputs(props.task.embargoDate);
     publishedDateInput.value = toLocalDateTimeInput(props.task.publishedDate);
     newResources.value = [];
   }
 });
 
-// Update embargoDatePart and embargoTimePart when task.embargoDate changes
-watch(
-  () => editableTask.value.embargoDate,
-  (val) => {
-    if (!val) {
-      embargoDatePart.value = "";
-      embargoTimePart.value = "";
-      return;
-    }
+function setEmbargoInputs(value: string) {
+  const parts = embargoInputParts(value);
+  embargoDatePart.value = parts.date;
+  embargoTimePart.value = parts.time;
+}
 
-    // If it's just a date string (no time)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      embargoDatePart.value = val;
-      embargoTimePart.value = "";
-      return;
-    }
-
-    // If it's an ISO datetime
-    const [datePart, timePart] = val.split("T");
-    embargoDatePart.value = datePart ?? "";
-    embargoTimePart.value = timePart ? timePart.slice(0, 5) : "";
-  },
-  { immediate: true }
-);
-
-// Combine date and time when either part changes
-watch([embargoDatePart, embargoTimePart], ([date, time]) => {
-  if (!date) {
-    editableTask.value.embargoDate = "";
-    return;
-  }
-
-  // If there's no time, just keep the date string
-  const combined = time ? `${date}T${time}` : date;
-
-  if (editableTask.value.embargoDate !== combined) {
-    editableTask.value.embargoDate = combined;
-  }
-});
+setEmbargoInputs(props.task.embargoDate);
 
 // Methods --------------------------------
 function handleSave() {
@@ -271,7 +242,7 @@ function handleSave() {
     ? editableTask.value.publishedDate
     : toIsoTimestamp(publishedDateInput.value);
   emit("save", {
-    task: { ...editableTask.value, publishedDate },
+    task: { ...editableTask.value, publishedDate, embargoDate: embargoFromInput(embargoDatePart.value, embargoTimePart.value, editableTask.value.embargoDate) },
     resources: newResources.value,
   });
 }
