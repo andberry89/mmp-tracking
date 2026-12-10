@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { fetchAllPages, firstRelation, relationToArray } from "@/lib/supabase-data";
 import { useCatalogStore, type ModelYearVehicleOption } from "@/stores/catalog";
 import { formatModelName } from "@/utils/format-model-name";
+import { createRealtimeRefresh } from "@/utils/realtime-refresh";
 
 export type AuditChecklist = Record<string, string>;
 export interface AuditAwards { tenBest: boolean; editorsChoice: boolean; evOfTheYear: boolean }
@@ -81,6 +82,7 @@ export const usePageAuditStore = defineStore("pageAudit", () => {
   const isSaving = ref(false);
   const error = ref<string | null>(null);
   let realtimeChannel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+  let realtimeRefresh: ReturnType<typeof createRealtimeRefresh> | null = null;
 
   async function load(year = selectedYear.value ?? undefined) {
     isLoading.value = true;
@@ -203,15 +205,20 @@ export const usePageAuditStore = defineStore("pageAudit", () => {
 
   function subscribeToChanges() {
     if (!supabase || !isSupabaseConfigured || realtimeChannel) return;
+    realtimeRefresh = createRealtimeRefresh(() => load());
+    const batch = realtimeRefresh;
+    const refresh = () => batch.schedule();
     realtimeChannel = supabase.channel("page-audit-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "page_audit_entries" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_awards" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "changeover_entries" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "page_audit_entries" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_awards" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "changeover_entries" }, refresh)
       .subscribe();
   }
 
   function stopRealtime() {
+    realtimeRefresh?.cancel();
+    realtimeRefresh = null;
     if (supabase && realtimeChannel) void supabase.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }

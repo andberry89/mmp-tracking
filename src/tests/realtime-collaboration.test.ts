@@ -110,6 +110,20 @@ describe("task realtime collaboration", () => {
     expect(store.documents.map((item) => item.id).sort()).toEqual(["keep", "latest-vehicle-task"]);
   });
 
+  it("does not fetch tasks for newly created catalog vehicles", async () => {
+    const store = useDocumentsStore();
+    store.setDocuments([task("existing", "vehicle-1")]);
+    store.subscribeToChanges();
+
+    realtime.handlers.find((handler) => handler.filter.table === "model_year_vehicles")?.callback({
+      eventType: "INSERT", old: {}, new: { id: "new-vehicle" },
+    });
+    await waitForRealtimeQueue();
+
+    expect(fetchTasksForVehicle).not.toHaveBeenCalled();
+    expect(store.documents.map((item) => item.id)).toEqual(["existing"]);
+  });
+
   it("ignores an already queued event after realtime is stopped", async () => {
     const store = useDocumentsStore();
     store.setDocuments([task("task-1", "vehicle-1")]);

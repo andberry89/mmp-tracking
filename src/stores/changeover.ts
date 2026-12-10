@@ -7,6 +7,7 @@ import { useAuthorsStore } from "@/stores/authors";
 import { useCatalogStore, type ModelYearVehicleOption } from "@/stores/catalog";
 import { formatModelName } from "@/utils/format-model-name";
 import { getErrorMessage } from "@/utils/get-error-message";
+import { createRealtimeRefresh } from "@/utils/realtime-refresh";
 import type { AuthorId } from "@/types";
 
 export type ChangeoverStatus =
@@ -123,6 +124,7 @@ export const useChangeoverStore = defineStore("changeover", () => {
   const isSaving = ref(false);
   const error = ref<string | null>(null);
   let realtimeChannel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+  let realtimeRefresh: ReturnType<typeof createRealtimeRefresh> | null = null;
 
   const defaultYear = computed(() => years.value.find((year) => year.isDefault)?.year ?? years.value[0]?.year ?? null);
 
@@ -385,15 +387,21 @@ export const useChangeoverStore = defineStore("changeover", () => {
   function subscribeToChanges() {
     if (!supabase || !isSupabaseConfigured) return;
     if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
+    realtimeRefresh?.cancel();
+    realtimeRefresh = createRealtimeRefresh(() => load());
+    const batch = realtimeRefresh;
+    const refresh = () => batch.schedule();
     realtimeChannel = supabase
       .channel("changeover-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "changeover_entries" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_years" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "changeover_entries" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_years" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, refresh)
       .subscribe();
   }
 
   function stopRealtime() {
+    realtimeRefresh?.cancel();
+    realtimeRefresh = null;
     if (supabase && realtimeChannel) void supabase.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }
