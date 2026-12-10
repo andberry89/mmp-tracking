@@ -156,6 +156,7 @@
       <div class="discard-confirmation">
         <p>This removes all Changeover entries in the {{ store.selectedYear }} draft, including any edits made after it was prepared.</p>
         <p>Shared vehicle records, Page Audit data, and Publication Tracking tasks will stay in place. The year remains an unprepared draft and can be prepared again.</p>
+        <ErrorNotice v-if="store.error" compact>{{ store.error }}</ErrorNotice>
       </div>
       <template #footer>
         <div class="modal-footer">

@@ -7,6 +7,7 @@ import { useAuthorsStore } from "@/stores/authors";
 import { testDocuments } from "@/test";
 import { formatModelName } from "@/utils/format-model-name";
 import { getErrorMessage } from "@/utils/get-error-message";
+import { createRealtimeRefresh } from "@/utils/realtime-refresh";
 
 export interface MakeOption {
   id: string;
@@ -105,6 +106,7 @@ export const useCatalogStore = defineStore("catalog", () => {
   const isLoading = ref(false);
   const error = ref<string | null>(null);
   let realtimeChannel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+  let realtimeRefresh: ReturnType<typeof createRealtimeRefresh> | null = null;
 
   const activeMakes = computed(() => makes.value.filter((item) => item.active));
   const activeModels = computed(() => models.value.filter((item) => item.active));
@@ -401,20 +403,25 @@ export const useCatalogStore = defineStore("catalog", () => {
 
   function subscribeToChanges() {
     if (!supabase || !isSupabaseConfigured || realtimeChannel) return;
+    realtimeRefresh = createRealtimeRefresh(loadCatalog);
+    const batch = realtimeRefresh;
+    const refresh = () => batch.schedule();
     realtimeChannel = supabase
       .channel("catalog-changes")
-      .on("postgres_changes", { event: "*", schema: "public", table: "makes" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "models" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "segments" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_segments" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_awards" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_years" }, () => void loadCatalog())
-      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, () => void loadCatalog())
+      .on("postgres_changes", { event: "*", schema: "public", table: "makes" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "models" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "segments" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_segments" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicle_awards" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_years" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "authors" }, () => void useAuthorsStore().loadAuthors())
       .subscribe();
   }
 
   function stopRealtime() {
+    realtimeRefresh?.cancel();
+    realtimeRefresh = null;
     if (supabase && realtimeChannel) void supabase.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }

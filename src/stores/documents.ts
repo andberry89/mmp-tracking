@@ -283,6 +283,9 @@ export const useDocumentsStore = defineStore("documents", () => {
         }, generation);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "model_year_vehicles" }, (payload) => {
+        // A newly created vehicle cannot have an existing task to refresh;
+        // task insert events load any tasks created for it separately.
+        if (payload.eventType === "INSERT") return;
         const vehicleId = payload.eventType === "DELETE" ? payload.old.id : payload.new.id;
         if (typeof vehicleId !== "string") return;
         queueRealtimeRefresh(async () => {
