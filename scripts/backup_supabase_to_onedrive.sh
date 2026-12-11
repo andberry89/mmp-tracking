@@ -6,6 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKUP_DIR="${MMP_BACKUP_DIR:-$HOME/Library/CloudStorage/OneDrive-Hearst/MMP Tracking Backups}"
 CRYPTO_HELPER="$SCRIPT_DIR/backup_crypto.swift"
+WORK_DIR=""
+UPLOADING_ARCHIVE=""
 
 log() {
   printf '[%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -14,6 +16,46 @@ log() {
 fail() {
   log "ERROR: $*"
   exit 1
+}
+
+finish() {
+  local status=$?
+  trap - EXIT
+  if [[ -n "$WORK_DIR" ]]; then
+    rm -rf "$WORK_DIR"
+  fi
+  if [[ $status -ne 0 ]]; then
+    if [[ -n "$UPLOADING_ARCHIVE" ]]; then
+      rm -f "$UPLOADING_ARCHIVE" || true
+    fi
+    log "ERROR: Backup failed (exit $status). Check the backup log and its .error file."
+    # macOS may suppress notifications until the user allows them for the host app.
+    if ! osascript -e 'display notification "The database backup failed. Check MMPTrackingBackup.log for details." with title "MMP Tracking Backup" subtitle "Backup failed"' 2>/dev/null; then
+      log "WARNING: Could not display the backup failure notification."
+    fi
+  fi
+  exit "$status"
+}
+trap finish EXIT
+
+dump_with_retry() {
+  local description="$1" output_file="$2"
+  shift 2
+  local attempt
+  for attempt in 1 2 3; do
+    log "Exporting $description (attempt $attempt of 3)."
+    # Never reuse a partial dump left behind by a failed attempt.
+    rm -f "$output_file"
+    if supabase db dump --linked --yes "$@" --file "$output_file"; then
+      return 0
+    fi
+    rm -f "$output_file"
+    if [[ $attempt -lt 3 ]]; then
+      log "WARNING: Export of $description failed; retrying in $((attempt * 30)) seconds."
+      sleep "$((attempt * 30))"
+    fi
+  done
+  fail "Export of $description failed after 3 attempts."
 }
 
 for command_name in supabase docker swift tar shasum; do
@@ -41,7 +83,6 @@ fi
 cd "$PROJECT_DIR"
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mmp-tracking-backup.XXXXXX")"
-trap 'rm -rf "$WORK_DIR"' EXIT
 chmod 700 "$WORK_DIR"
 
 STAMP="$(date -u '+%Y%m%dT%H%M%SZ')"
@@ -53,12 +94,9 @@ VERIFY_ARCHIVE="$WORK_DIR/verify.tar.gz"
 
 swift "$PROJECT_DIR/scripts/backup_crypto.swift" init-key
 
-log "Exporting the linked Supabase database schema."
-supabase db dump --linked --yes --file "$WORK_DIR/schema.sql"
-log "Exporting application data."
-supabase db dump --linked --yes --data-only --file "$WORK_DIR/data.sql"
-log "Exporting custom database roles."
-supabase db dump --linked --yes --role-only --file "$WORK_DIR/roles.sql"
+dump_with_retry "the linked Supabase database schema" "$WORK_DIR/schema.sql"
+dump_with_retry "application data" "$WORK_DIR/data.sql" --data-only
+dump_with_retry "custom database roles" "$WORK_DIR/roles.sql" --role-only
 
 cat > "$WORK_DIR/manifest.txt" <<EOF
 MMP Tracking database backup
@@ -83,8 +121,10 @@ tar -tzf "$VERIFY_ARCHIVE" >/dev/null || fail "Encrypted backup verification fai
 
 # Copy as a hidden temporary file, then rename to the final name so OneDrive only
 # sees a completed backup under the retention pattern.
-cp "$TEMP_ENCRYPTED" "$BACKUP_DIR/.${ARCHIVE_NAME}.uploading"
-mv "$BACKUP_DIR/.${ARCHIVE_NAME}.uploading" "$ARCHIVE_PATH"
+UPLOADING_ARCHIVE="$BACKUP_DIR/.${ARCHIVE_NAME}.uploading"
+cp "$TEMP_ENCRYPTED" "$UPLOADING_ARCHIVE"
+mv "$UPLOADING_ARCHIVE" "$ARCHIVE_PATH"
+UPLOADING_ARCHIVE=""
 log "Verified encrypted backup saved: $ARCHIVE_PATH"
 
 if find "$BACKUP_DIR" -maxdepth 1 -type f -name 'mmp-tracking-backup-*.tar.gz.enc' -mtime +30 -print -delete; then

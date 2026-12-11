@@ -26,10 +26,12 @@ Status reconciled with project work through November 30, 2026. The app is live; 
 - Visual/accessibility refinements implemented: Page Audit edit fields show state dots with matching screen-reader labels; task action popovers keep their white surface on hover; Manage Users rows are tinted by account state; reduced-motion preferences are respected throughout the app; Page Audit loading announces itself and table column headings are programmatically identified.
 - Manual visual/accessibility review completed; the updated screens, keyboard/screen-reader use, contrast, and reduced-motion behavior were reviewed.
 - Focused codebase simplification review completed; findings are in [CODEBASE_SIMPLIFICATION_REVIEW.md](CODEBASE_SIMPLIFICATION_REVIEW.md). Removed unused status code and repeated data helpers, reduced Page Audit checklist and button-style duplication, consolidated date formatting, and removed unreferenced CSS tokens. Large components and overlapping popover libraries were retained where their boundaries serve distinct workflows.
+- Reviewed and addressed the 21 dependency advisories identified during the codebase cleanup; the updates were merged in PR #28.
 - Active Work event tags are implemented for temporary groupings such as auto shows and press events. Editors can assign or remove tags, reuse tags already on Active Work tasks, filter by tag, group tasks by their first assigned tag inside each status section, and duplicate tagged tasks. Tag colors are consistent across the workboard and task editor, and tags clear automatically when a task is Published or Updated.
 - Page Audit and Rankings can be exported by any viewer as CSV or Excel. Exports include all rows matching current filters and search, independent of pagination. Page Audit exports one vehicle per row with audit fields; Rankings exports one row per vehicle/segment placement, with Excel sheets split by body style and award years included.
 - Adding a vehicle to Page Audit uses a make/model search and an explicit selection instead of a long dropdown.
 - Changeover lists can be exported as CSV or Excel with the current search, filters, and ordering.
+- Page Audit URL suffix and malformed-slug review completed with the user's review and corrections, including cleanup of the 2019 audit.
 
 ## Current priorities
 
@@ -37,7 +39,7 @@ No current-priority items remain.
 
 ## Remaining work
 
-- **Operational review:** verify backups and access controls, then confirm production workflows with the team.
+- **Operational review:** On December 10, 2026, live database checks found RLS enabled on all public tables. Anonymous requests returned no application rows or resource passwords; a Viewer could read tasks and audits but not resource passwords. The user confirmed the Editor/Viewer assignments and production workflows and located the recovery key. The December 10 backup was verified locally and in OneDrive; both record 2:16:41 AM Eastern despite the OneDrive interface labeling it “Yesterday.” Two failed exports on December 2 and 8 reported interrupted SSL connections; subsequent backups succeeded. Backup export retries and failure notifications are implemented; install the updated scheduled job and confirm that macOS displays notifications. Retain old archives manually until automatic cleanup works.
 
 ## Additional ideas — timing TBD
 
@@ -48,7 +50,6 @@ No current-priority items remain.
 ## Post-launch follow-ups — timing TBD
 
 - **Realtime and performance follow-up (next week):** check that simultaneous edits do not move another user's scroll position or discard unsaved changes, and review expected workload plus load/search/update speed.
-- **Dependency security alerts:** npm reported 21 advisories during the codebase cleanup (1 low, 4 moderate, 15 high, and 1 critical). Review the affected packages and decide on safe updates or other fixes; no automatic fixes were applied.
 - Publication history enhancements, update/version history, and links between later updates and existing MMPs.
 - Click an author to see their assigned tasks.
 - Page Audit conditional fields, evidence attachments, repeat-audit records, and change history. Also revisit the Edit Page Audit modal's field controls and conditional answer colors.
