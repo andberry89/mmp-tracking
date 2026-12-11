@@ -45,6 +45,19 @@ Backup` so the scheduled job does not need to run from the macOS-protected
 Desktop folder. Do not put database passwords or service-role keys in this
 repository.
 
+Each schema, data, and role export is attempted up to three times, with waits
+of 30 seconds and then 60 seconds. A failed attempt's partial export is removed
+before the next attempt. If an export still fails, or another required backup
+step fails, the job records the error and asks macOS to display an MMP Tracking
+Backup notification. Retention-cleanup failures remain warnings because the
+verified backup was already saved.
+
+Notifications depend on macOS notification permissions and Focus settings; a
+notification cannot be guaranteed when the Mac is asleep or unavailable. Check
+the backup log and OneDrive for the latest successful backup as well. The
+scheduled job only runs while this Mac user is logged in; it cannot alert you
+if the job itself never starts.
+
 ## Setup and manual run
 
 From the repository folder in Terminal, run:
@@ -71,6 +84,17 @@ The backup goes to:
 Override the destination for a run with `MMP_BACKUP_DIR=/path/to/folder`.
 Execution output is written to `~/Library/Logs/MMPTrackingBackup.log` and errors
 to the adjacent `.error` file.
+After updating the backup scripts, rerun the installer above to replace the
+staged copy used by the scheduled job. It starts a backup immediately. To check
+whether macOS displays a notification, run this in Terminal:
+
+```sh
+osascript -e 'display notification "Test notification" with title "MMP Tracking Backup" subtitle "Backup alert test"'
+```
+
+If it does not appear, check macOS System Settings > Notifications for the app
+that displays the alert (often Script Editor) and check Focus settings. This is
+a display test only; it does not test the scheduled job or trigger a backup.
 If you need to display the recovery key again while signed in to this Mac, run
 `swift scripts/backup_crypto.swift print-recovery-key` locally and store it
 securely.
