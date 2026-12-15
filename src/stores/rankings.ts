@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { firstRelation } from "@/lib/supabase-data";
+import { fetchAllPages, firstRelation } from "@/lib/supabase-data";
 import { formatModelName } from "@/utils/format-model-name";
 import { isVehicleAwardType, useCatalogStore, type BodyStyle, type ModelYearVehicleOption, type VehicleAwardType } from "@/stores/catalog";
 
@@ -75,23 +75,26 @@ export const useRankingsStore = defineStore("rankings", () => {
         return;
       }
 
-      const rankingResult = await supabase.from("rankings_placements")
+      const client = supabase;
+      const rankingRows = await fetchAllPages((from, to) => client.from("rankings_placements")
         .select("model_year_vehicle_id, ranking_year, segment_id, rank_position, entry_state, segments!inner(id, name, body_style), model_year_vehicles!inner(model_year, rating, public_url, models!inner(name, makes!inner(name)))")
         .eq("ranking_year", year)
         .order("segment_id")
-        .order("rank_position", { ascending: true, nullsFirst: false });
-      if (rankingResult.error) throw rankingResult.error;
-      const rankingRows = (rankingResult.data ?? []) as unknown as RankingRow[];
+        .order("rank_position", { ascending: true, nullsFirst: false })
+        .order("model_year_vehicle_id")
+        .range(from, to)) as unknown as RankingRow[];
       const vehicleIds = [...new Set(rankingRows.map((row) => row.model_year_vehicle_id))];
-      const awardResult = vehicleIds.length
-        ? await supabase.from("model_year_vehicle_awards")
+      const awardRows = vehicleIds.length
+        ? await fetchAllPages((from, to) => client.from("model_year_vehicle_awards")
           .select("model_year_vehicle_id, award_year, award_type")
           .in("model_year_vehicle_id", vehicleIds)
-        : { data: [], error: null };
-      if (awardResult.error) throw awardResult.error;
+          .order("model_year_vehicle_id")
+          .order("award_year")
+          .order("award_type")
+          .range(from, to)) as AwardRow[]
+        : [];
       if (currentRequest !== requestId) return;
 
-      const awardRows = (awardResult.data ?? []) as unknown as AwardRow[];
       const awardsByVehicle = new Map<string, Record<RankingAward, number[]>>();
       for (const award of awardRows) {
         if (!isVehicleAwardType(award.award_type)) {

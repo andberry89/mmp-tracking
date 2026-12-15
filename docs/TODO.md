@@ -43,6 +43,7 @@ No current-priority items remain.
 
 ## Additional ideas — timing TBD
 
+- **Review duplicate Catalog records:** Scan all makes and models for potential duplicates and compare Catalog models with Page Audit sheets to identify mismatched records across views. Review findings before reconciling records. Include Civic and Civic / Civic Hybrid; Ramcharger and Ramcharger Hybrid (confirm whether they are duplicates); the two Lucid makes and Air models; RHO and TRX; and Corvette versus Corvette Stingray / Grand Sport, which the user confirmed are the same model but currently have separate Page Audit and Rankings records. Preserve linked data during any cleanup.
 - Editor profile pictures with upload size/type restrictions and cropping.
 - Expand exports with optional column-value filters, such as exporting only Page Audit rows where Lead Image Pricing is estimated.
 - **Explore automated reports:** Let Editors configure a report recipient, report and filter parameters, start date/time, and frequency; view, edit, or cancel scheduled reports from a dashboard. Initial use case: email Carlos two spreadsheets monthly, one for published MMP pages where the Page Audit Video value is Yes and one where it is No.
