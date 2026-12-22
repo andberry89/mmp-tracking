@@ -298,7 +298,9 @@ const newYear = ref<number | null>(null);
 const pageError = ref("");
 const formOpen = ref(false);
 const searchQuery = ref("");
-const statusFilter = ref<"active" | "all" | "archived">(props.kind === "make" ? "active" : "all");
+const statusFilter = ref<"active" | "all" | "archived">(
+  props.kind === "make" || props.kind === "segment" ? "active" : "all",
+);
 const selectedMake = ref<MakeOption | null>(null);
 const selectedModel = ref<ModelOption | null>(null);
 const selectedSegment = ref<SegmentOption | null>(null);
